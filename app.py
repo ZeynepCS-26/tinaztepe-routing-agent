@@ -217,13 +217,15 @@ with col_info:
         for m, r in results.items():
             with st.container(border=True):
                 st.markdown(f"#### {MODE_TR[m]} → {r['entry_gate']}")
-                c1, c2, c3 = st.columns(3)
-                c1.metric("MDP beklenen süre", f"{r['expected_min']:.0f} dk",
-                          delta=f"{r['expected_min'] - r['baseline_expected_min']:+.1f} dk",
-                          delta_color="inverse")
-                c2.metric("Klasik Dijkstra", f"{r['baseline_expected_min']:.0f} dk",
-                          help="Dijkstra'nın trafiksiz en kısa süreli rotasının o saatteki beklenen süresi")
-                c3.metric("İyileşme", f"%{r['improvement_pct']:.1f}")
+                c1, c2 = st.columns(2)
+                diff = r["expected_min"] - r["baseline_expected_min"]
+                c1.metric("MDP", f"{r['expected_min']:.0f} dk",
+                          delta=f"{diff:+.1f} dk" if abs(diff) >= 0.05 else None,
+                          delta_color="inverse", help="MDP ajanının beklenen varış süresi")
+                c2.metric("Dijkstra", f"{r['baseline_expected_min']:.0f} dk",
+                          help="Klasik Dijkstra'nın trafiksiz en kısa süreli rotasının o saatteki beklenen süresi")
+                st.markdown(f"**İyileşme:** %{r['improvement_pct']:.1f} "
+                            f"(MDP {r['expected_min']:.1f} dk, Dijkstra {r['baseline_expected_min']:.1f} dk)")
                 extra = f"Mesafe {r['distance_km']:.1f} km · " if r["distance_km"] else ""
                 st.caption(f"{extra}Trafiksiz süre {r['free_flow_min']:.1f} dk · "
                            f"belirsizliğin eklediği {r['delay_min']:+.1f} dk")
