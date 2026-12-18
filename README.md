@@ -83,6 +83,7 @@ streamlit run app.py                            # harita arayüzü (K3)
 python -m core.planner                          # örnek karşılaştırma
 python core/mdp_agent.py                        # mock graf demosu
 python -m unittest discover -s tests -v         # testler
+python scripts/benchmark_lateness.py            # başarı ölçütü: zirve saatte geç kalma, MDP vs Dijkstra
 ```
 
 ## Yöntem (özet)
