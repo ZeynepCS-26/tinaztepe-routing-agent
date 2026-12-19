@@ -76,7 +76,21 @@ if missing:
 # --------------------------------------------------------------------------- #
 # Yan panel
 # --------------------------------------------------------------------------- #
-st.sidebar.title("🧭 Rota ayarları")
+# "ROTA" başlığı: O harfi, ortasında kesikli şerit çizgisi olan halka bir yol.
+ROAD_O_SVG = (
+    '<svg viewBox="0 0 40 40" style="height:0.74em;width:0.74em;'
+    'vertical-align:baseline;margin:0 0.03em;" aria-hidden="true">'
+    '<circle cx="20" cy="20" r="15.5" fill="none" stroke="#6a717c" stroke-width="9"/>'
+    '<circle cx="20" cy="20" r="15.5" fill="none" stroke="#ffd23f" stroke-width="1.6" '
+    'stroke-dasharray="3.2 2.6"/>'
+    "</svg>"
+)
+st.sidebar.markdown(
+    '<div role="heading" aria-level="1" aria-label="ROTA" '
+    'style="font-size:2.4rem;font-weight:800;letter-spacing:0.06em;line-height:1.1;'
+    f'margin:0 0 0.6rem 0;">R{ROAD_O_SVG}TA</div>',
+    unsafe_allow_html=True,
+)
 start_choice = st.sidebar.selectbox("Başlangıç noktası", [MAP_PICK] + list(PRESETS), index=1)
 st.session_state.setdefault("clicked", None)
 if start_choice == MAP_PICK:
