@@ -14,12 +14,14 @@ import os
 from datetime import datetime, timedelta
 
 import folium
+import networkx as nx
 import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
 from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CLOSED_GATES
-from core.planner import GTFS_ROOT, ROAD_PATH, plan_route
+from core.planner import plan_route
+from deploy_data import prepare as prepare_data
 
 st.set_page_config(page_title="Tınaztepe Akıllı Rotalama Ajanı", page_icon="🧭", layout="wide")
 
@@ -50,13 +52,10 @@ GATE_SHORT = {"hukuk": "Hukuk", "ust": "Üst/Doğu"}
 COLOR = {"mdp": "#1f6feb", "baseline": "#d1242f"}
 
 
-def _missing_data() -> list[str]:
-    missing = []
-    if not os.path.exists(ROAD_PATH):
-        missing.append("python scripts/download_izmir_graph.py")
-    if not os.path.isdir(GTFS_ROOT):
-        missing.append("python scripts/download_gtfs.py")
-    return missing
+@st.cache_resource(show_spinner="Veri hazırlanıyor (ilk açılışta bir kez)...")
+def _data_status() -> dict:
+    """Canlı ortamda eksik veriyi repodaki arşivlerden tamamlar (bkz. deploy_data.py)."""
+    return prepare_data()
 
 
 @st.cache_data(show_spinner=False, max_entries=64)
@@ -67,7 +66,8 @@ def run_planner(lat: float, lon: float, hour: float, day_type: str, mode: str,
                       weather=weather, gate=gate).to_dict()
 
 
-missing = _missing_data()
+DATA = _data_status()
+missing = DATA["missing"]
 if missing:
     st.error("Veri dosyaları bulunamadı. Proje kökünde şu komutları çalıştırın:\n\n"
              + "\n".join(f"    {c}" for c in missing))
@@ -130,6 +130,9 @@ st.title("Tınaztepe Akıllı Rotalama Ajanı")
 st.caption("İzmir'in herhangi bir noktasından DEÜ Tınaztepe Kampüsü'ne, trafik ve sefer gecikmesi "
            "belirsizliği altında **beklenen varış süresini en aza indiren** MDP rotası; klasik Dijkstra ile "
            "karşılaştırmalı.")
+if DATA["road_graph"] == "buca":
+    st.info("Bu sürümde araba rotaları **Buca yol ağı** ile hesaplanıyor; Buca dışından başlayan "
+            "araba rotaları bulunamayabilir. Toplu taşıma tüm İzmir'i kapsar.", icon="ℹ️")
 
 if go and origin is not None:
     modes = ["car", "transit"] if mode == "both" else [mode]
@@ -140,6 +143,9 @@ if go and origin is not None:
                 results[m] = run_planner(origin[0], origin[1], hour, day_type, m, weather, gate)
             except ValueError as e:
                 errors[m] = str(e)
+            except nx.NetworkXException:
+                errors[m] = ("Bu başlangıç noktasından kampüse yol ağında bağlantı bulunamadı "
+                             "(nokta yüklü yol ağının dışında olabilir).")
     st.session_state.results = results
     st.session_state.errors = errors
     st.session_state.query = dict(origin=origin, time=dep_t.strftime("%H:%M"), day=day_label,
