@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROTA sunumu</title>
+<meta name="claude:search" content="Tınaztepe Akıllı Rotalama Ajanı (ROTA) proje sunumu. Tek sayfada, tıkladıkça değişen 3B bir İzmir Buca haritası üzerinde ilerler: sağa tıklamak ileri, sola tıklamak geri götürür. Her durakta arka plan o anki konuyu gösterir: gerçek rotalar, kapılar, veri katmanları, karar ağacı, 300 günlük ölçüm, 3B sonuç sütunları.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Caveat:wght@600&display=swap">
+<style>
+@property --rz{syntax:'<number>';inherits:true;initial-value:0}
+@property --rx{syntax:'<number>';inherits:true;initial-value:60}
+:root{
+  color-scheme:light dark;
+  --land:light-dark(#E6E1D6,#14171B);
+  --block:light-dark(#DDD7C9,#1B1F24);
+  --minor:light-dark(#F7F4EE,#262B32);
+  --mid:light-dark(#FFFFFF,#323942);
+  --midc:light-dark(#CFC7B6,#0E1013);
+  --maj:light-dark(#FFD98C,#5B6573);
+  --majc:light-dark(#D3A747,#0E1013);
+  --ink:light-dark(#17191C,#ECEAE4);
+  --soft:light-dark(#4B5058,#B6BBC3);
+  --paper:light-dark(#FBFAF6,#20252B);
+  --rule:light-dark(#D9D3C5,#363D46);
+  --mdp:light-dark(#1F55E8,#6E9BFF);
+  --dij:light-dark(#E5571C,#FF8A4C);
+  --hi:light-dark(#FFE04D,#8A7300);
+  --tile:light-dark(#BDB6A6,#3E4650);
+  --sheet:light-dark(rgba(251,250,246,.55),rgba(32,37,43,.6));
+  --ease:cubic-bezier(.65,.02,.2,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--land);color:var(--ink);font:18px/1.45 Barlow,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
+.hand{font-family:Caveat,"Comic Sans MS",cursive;font-weight:600;color:var(--dij)}
+
+/* sahne */
+#stage{position:fixed;inset:0;perspective:1500px;perspective-origin:62% 30%;cursor:e-resize;overflow:hidden}
+#stage.back{cursor:w-resize}
+#world{position:absolute;left:61%;top:56%;transform-style:preserve-3d;will-change:transform}
+#map{position:absolute;left:0;top:0;width:2000px;height:1348px;transform-origin:0 0;transform-style:preserve-3d;transition:transform 1.7s var(--ease),--rz 1.7s var(--ease),--rx 1.7s var(--ease)}
+.lay{position:absolute;left:0;top:0;width:2000px;height:1348px;overflow:visible;transform:translateZ(var(--z,0px));transition:transform 1.4s var(--ease)}
+.sheet{fill:var(--sheet);stroke:var(--rule);stroke-width:2;opacity:0;transition:opacity 1s}
+body.up1 .l1 .sheet,body.up2 .l2 .sheet{opacity:1}
+body.up1 .l1{--z:170px}
+body.up2 .l2{--z:340px}
+.lay text{font:600 26px Barlow,Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:6px}
+.minor{stroke:var(--minor);stroke-width:2;fill:none}
+.midc{stroke:var(--midc);stroke-width:6;fill:none}
+.mid{stroke:var(--mid);stroke-width:3.6;fill:none}
+.majc{stroke:var(--majc);stroke-width:10;fill:none}
+.maj{stroke:var(--maj);stroke-width:6.5;fill:none}
+.traffic{stroke:var(--dij);stroke-width:7;fill:none;stroke-dasharray:3 16;stroke-linecap:round;animation:flow 1.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-38}}
+.rt{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .6s}
+.rt.on{opacity:1}
+.rt.m{stroke:var(--mdp);stroke-width:12}
+.rt.d{stroke:var(--dij);stroke-width:9}
+.bus{fill:var(--paper);stroke:var(--mdp);stroke-width:6;opacity:0;transition:opacity .5s}
+.bus.on{opacity:1}
+.gate{fill:var(--mdp);stroke:var(--paper);stroke-width:5}
+.closed{fill:var(--dij);stroke:var(--paper);stroke-width:5}
+.ring{fill:none;stroke:var(--mdp);stroke-width:4;opacity:0}
+body.gates .ring{animation:ping 2.2s ease-out infinite}
+@keyframes ping{from{r:14px;opacity:.9}to{r:70px;opacity:0}}
+/* sahneye bağlı SVG öğeleri */
+.fxs{opacity:0;transition:opacity .7s}
+.fxs.v{opacity:1}
+.laylab{font:700 70px "Barlow Condensed",Arial,sans-serif!important;fill:var(--ink)!important;stroke:none!important}
+.laylab tspan{font:500 40px Barlow,Arial,sans-serif;fill:var(--soft)}
+.bound{fill:none;stroke:var(--dij);stroke-width:8;stroke-dasharray:28 18;animation:flow 2.4s linear infinite}
+.bound.next{stroke:var(--mdp);stroke-width:7}
+
+/* 3B nesneler: haritanın üstünde duran etiketler, sütunlar, kareler */
+#objs{position:absolute;left:0;top:0;width:2000px;height:1348px;transform-style:preserve-3d;pointer-events:none}
+.bb{position:absolute;width:0;height:0;transform-style:preserve-3d;transform:translateZ(var(--z,0px)) rotateZ(calc(var(--rz) * -1deg)) rotateX(calc(var(--rx) * -1deg))}
+.bbi{position:absolute;left:0;bottom:var(--stem,1.7em);transform:translateX(-50%) scale(.4);transform-origin:50% 100%;opacity:0;transition:opacity .35s,transform .6s var(--ease);white-space:nowrap;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-left:.3em solid var(--bc,var(--ink));border-radius:3px;padding:.25em .6em .3em;font:600 1em/1.15 Barlow,Arial,sans-serif;box-shadow:0 .5em 1.2em -.5em rgba(0,0,0,.45)}
+.bbi::after{content:'';position:absolute;left:50%;top:100%;width:.12em;margin-left:-.06em;height:var(--stem,1.7em);background:var(--bc,var(--ink))}
+.bb.v .bbi{opacity:1;transform:translateX(-50%);transition-delay:var(--d,0s)}
+.bbi small{display:block;font-weight:500;font-size:.7em;color:var(--soft)}
+.bbi .n{font:700 1.45em/1 "Barlow Condensed",Arial,sans-serif}
+.bb.flat .bbi{background:none;border:0;box-shadow:none;padding:0;text-align:center}
+.bb.flat .bbi::after{display:none}
+.bx{position:absolute;transform-style:preserve-3d;visibility:hidden;transform:scaleZ(.002);transition:transform .8s var(--ease),visibility 0s .8s}
+.bx.v{visibility:visible;transform:none;transition:transform 1.3s var(--ease) var(--d,0s),visibility 0s}
+.bx i{position:absolute;display:block;background:var(--c)}
+.bx .f1{background:color-mix(in srgb,var(--c) 78%,#000)}
+.bx .f2{background:color-mix(in srgb,var(--c) 60%,#000)}
+.bx .f3{background:color-mix(in srgb,var(--c) 66%,#000)}
+.grid3{position:absolute;transform-style:preserve-3d;visibility:hidden;transition:visibility 0s .7s}
+.grid3.v{visibility:visible;transition:none}
+.tl{position:absolute;width:13px;height:13px;border-radius:1px;background:var(--tile);transform-style:preserve-3d;transform:scale(0);transition:transform .7s var(--ease),background .5s}
+.grid3.v .tl{transform:none;transition-delay:calc(var(--i) * 1.4ms)}
+.grid3.a .tl.late{transform:translateZ(34px);background:var(--dij)}
+.grid3.mdp.a .tl{background:var(--mdp)}
+.tl b{position:absolute;left:0;top:100%;width:100%;height:0;background:color-mix(in srgb,var(--dij) 70%,#000);transform-origin:50% 0;transform:rotateX(-90deg);transition:height .7s var(--ease);transition-delay:inherit}
+.grid3.a .tl.late b{height:34px}
+#rain{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s}
+body.rain #rain{opacity:1}
+
+/* kart */
+#panel{position:fixed;left:clamp(16px,3.5vw,64px);top:50%;width:min(440px,36vw);transform:translateY(-50%) rotate(-.6deg);transform-origin:left center;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:26px 28px 22px;box-shadow:0 1px 0 var(--rule),0 22px 50px -20px rgba(0,0,0,.35);transition:transform .55s var(--ease),opacity .45s;cursor:w-resize}
+#panel.alt{transform:translateY(-50%) rotate(.5deg)}
+#panel.out{opacity:0;transform:translateY(-50%) perspective(900px) rotateY(-75deg) translateX(-40px)}
+#panel.cover{background:none;border:0;box-shadow:none;width:min(820px,80vw);transform:translateY(-55%)}
+#panel.cover.out{transform:translateY(-55%) perspective(900px) rotateX(60deg)}
+.label{font-size:15px;color:var(--soft);margin:0 0 4px}
+h2{font-size:clamp(30px,2.6vw,42px);line-height:1.02;margin:0 0 14px;font-weight:700}
+p{margin:0 0 8px}
+.part:not(.on){display:none!important}
+.part.on{display:block;animation:rise .55s var(--ease) both}
+li.part.on,.row.part.on{display:flex}
+p.note.part.on{display:inline-block}
+@keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+.big{font-size:clamp(44px,4.4vw,68px);font-weight:700;line-height:.95;margin:0}
+.row{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 8px}
+.row>div{flex:1 1 140px}
+.cap{font-size:15px;color:var(--soft);margin:3px 0 0}
+.mark{background:linear-gradient(100deg,transparent 2%,var(--hi) 4%,var(--hi) 94%,transparent 97%);background-size:100% 62%;background-position:0 78%;background-repeat:no-repeat;padding:0 4px}
+.src{font-size:14px;color:var(--soft);border-top:1px solid var(--rule);padding-top:8px;margin:12px 0 0}
+.note{font-size:27px;line-height:1.05;margin:6px 0 2px 4px;transform:rotate(-2deg);display:inline-block}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:8px 0;border-top:1px solid var(--rule);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+ul.plain li b{min-width:6.4em;font-family:"Barlow Condensed",Arial,sans-serif;font-size:22px;font-weight:600}
+ul.plain li span:last-child{color:var(--soft)}
+ul.tight{margin:0 0 10px;padding-left:18px}
+ul.tight li{margin:2px 0}
+.mini{font:600 20px "Barlow Condensed",Arial,sans-serif;margin:0 0 2px}
+.tag{font-size:14px;font-weight:600;border-radius:3px;padding:1px 7px;white-space:nowrap;color:inherit}
+ul.plain li .tag.t-open,.t-open{background:color-mix(in srgb,var(--mdp) 15%,transparent);color:var(--mdp)}
+ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,transparent);color:var(--dij)}
+.sw{display:inline-block;width:30px;height:0;border-top:6px solid var(--mdp);vertical-align:middle;margin-right:8px;border-radius:3px}
+.sw.d{border-top:5px dashed var(--dij)}
+.sq{display:inline-block;width:14px;height:14px;border-radius:2px;background:var(--mdp);vertical-align:-1px;margin:0 6px 0 0}
+.sq.d{background:var(--dij)}
+
+/* kapak */
+.logo{display:flex;align-items:center;gap:.04em;font-family:"Barlow Condensed",Arial,sans-serif;font-weight:700;font-size:clamp(96px,14vw,210px);line-height:.85;letter-spacing:.01em;margin:0 0 18px}
+.logo svg{width:.74em;height:.74em;animation:spinO 2.4s var(--ease) both}
+@keyframes spinO{from{transform:rotate(-300deg)}to{transform:none}}
+.cover{text-shadow:0 0 18px var(--land),0 0 6px var(--land),0 0 2px var(--land)}
+.cover h1{font-size:clamp(30px,3.2vw,48px);line-height:1.05;margin:0 0 12px;font-weight:600}
+.cover .lead{font-size:clamp(19px,1.6vw,23px);color:var(--soft);max-width:34em}
+.team{margin:26px 0 0;font-size:20px}
+.team span{display:inline-block;margin-right:18px;white-space:nowrap}
+
+/* alt şerit: durak çizgisi */
+#line{position:fixed;left:clamp(16px,4vw,72px);right:clamp(16px,4vw,72px);bottom:20px;height:58px;display:flex;align-items:center;pointer-events:none}
+#line .track{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:var(--rule)}
+#line .fill{position:absolute;left:0;top:20px;height:6px;border-radius:3px;background:var(--mdp);transition:width 1.2s var(--ease)}
+#stops{position:absolute;inset:0;display:flex;justify-content:space-between}
+#stops button{pointer-events:auto;position:relative;width:22px;height:22px;margin-top:12px;border-radius:50%;border:4px solid var(--rule);background:var(--paper);padding:0;cursor:pointer;transition:border-color .4s,transform .4s}
+#stops button.done{border-color:var(--mdp)}
+#stops button.now{transform:scale(1.35);border-color:var(--mdp);background:var(--mdp)}
+#stops button:focus-visible{outline:3px solid var(--dij);outline-offset:3px}
+#stops button span{position:absolute;top:24px;left:50%;transform:translateX(-50%);font:600 15px Barlow,Arial,sans-serif;color:var(--soft);white-space:nowrap;opacity:0;transition:opacity .3s}
+#stops button.now span,#stops button:hover span{opacity:1;color:var(--ink)}
+#tools{position:fixed;right:clamp(16px,2vw,32px);top:16px;display:flex;gap:8px;align-items:center}
+#tools button{font:600 15px Barlow,Arial,sans-serif;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:0 14px;cursor:pointer}
+#tools button:focus-visible{outline:3px solid var(--dij)}
+#count{font:600 16px Barlow,Arial,sans-serif;color:var(--soft);margin-right:6px}
+.edge{position:fixed;top:50%;width:52px;height:52px;margin-top:-26px;border-radius:50%;background:var(--paper);border:1px solid var(--rule);display:grid;place-items:center;opacity:0;transition:opacity .3s;pointer-events:none;color:var(--ink)}
+#eL{left:10px}#eR{right:10px}
+#stage:hover~#eR{opacity:.9}
+#stage.back:hover~#eR{opacity:0}
+#stage.back:hover~#eL{opacity:.9}
+
+@media (max-width:760px){
+  #panel,#panel.alt{left:12px;right:12px;width:auto;top:auto;bottom:96px;transform:none;max-height:50%;overflow:auto;padding:18px 18px 14px}
+  #panel.out{transform:perspective(900px) rotateX(-70deg);opacity:0}
+  #panel.cover{transform:none;bottom:110px}
+  #world{left:50%;top:30%}
+  #stops button span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true">
+  <div id="world">
+    <div id="map">
+      <svg class="lay l0" viewBox="0 0 2000 1348">
+        <rect width="2000" height="1348" fill="var(--block)" opacity=".5"/>
+        <path class="minor" id="pMinor"/>
+        <path class="midc" id="pMidC"/><path class="mid" id="pMid"/>
+        <path class="majc" id="pMajC"/><path class="maj" id="pMaj"/>
+        <g id="fx0"></g>
+      </svg>
+      <svg class="lay l1" viewBox="0 0 2000 1348">
+        <rect class="sheet" width="2000" height="1348"/>
+        <g id="fx1"></g>
+        <g id="routes"></g>
+        <circle class="bus" id="bus" r="13"/>
+        <circle class="bus" id="bus2" r="11" style="stroke:var(--dij)"/>
+      </svg>
+      <svg class="lay l2" viewBox="0 0 2000 1348">
+        <rect class="sheet" width="2000" height="1348"/>
+        <g id="fx2"></g>
+        <g id="pins"></g>
+      </svg>
+      <div id="objs"></div>
+    </div>
+  </div>
+</div>
+<canvas id="rain"></canvas>
+<div class="edge" id="eL"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M14 3 6 11l8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></div>
+<div class="edge" id="eR"><svg width="22" height="22" viewBox="0 0 22 22"><path d="m8 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></div>
+
+<section id="panel" aria-live="polite"></section>
+
+<div id="line"><div class="track"></div><div class="fill" id="fill"></div><div id="stops"></div></div>
+<div id="tools"><span id="count"></span><button id="fs" type="button">Tam ekran</button></div>
+
+<!-- Sahneler: kartta yalnızca kısa metin; ayrıntı arkadaki 3B haritada -->
+<template id="s-kapak">
+  <div class="cover">
+    <div class="logo" aria-label="ROTA">R<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15.5" fill="none" stroke="#6A717C" stroke-width="9"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="#FFD23F" stroke-width="1.6" stroke-dasharray="3.2 2.6"/></svg>TA</div>
+    <h1>Tınaztepe Akıllı Rotalama Ajanı</h1>
+    <p class="lead">Trafik ve rötar belirsizken DEÜ Tınaztepe Kampüsü’ne en güvenilir yolu seçen bir yapay zeka ajanı ve onu klasik en kısa yolla karşılaştırmamız.</p>
+    <p class="team"><span>Funda Zeynep Şarkışla</span><span>Muhammetali Kaplan</span><span>Enes Toprak</span></p>
+    <p class="cap">DEÜ · Yapay Zeka dönem projesi · Aralık 2026</p>
+    <p class="note hand" style="margin-top:26px;font-size:27px">sağa tıkla: ileri · sola tıkla: geri</p>
+  </div>
+</template>
+
+<template id="s-sorun">
+  <p class="label">Sorun · Şirinyer → kampüs, 08:00</p>
+  <h2>Önemli olan ortalama değil, kötü gün</h2>
+  <div class="row">
+    <div class="part"><p class="big">46 dk</p><p class="cap">ortalama gün</p></div>
+    <div class="part"><p class="big" style="color:var(--dij)">55 dk</p><p class="cap">her 10 günün en kötüsü</p></div>
+  </div>
+  <p class="part note hand">+9 dk = ilk ders kaçtı</p>
+  <p class="src">klasik en kısa yol · 300 simüle gün</p>
+</template>
+
+<template id="s-kapi">
+  <p class="label">Hedef</p>
+  <h2>Kampüse iki kapıdan girilir</h2>
+  <ul class="plain">
+    <li class="part"><b>Hukuk</b><span class="tag t-open">açık</span><span>ESHOT 304 burada iner</span></li>
+    <li class="part"><b>Üst / Doğu</b><span class="tag t-open">açık</span></li>
+    <li class="part"><b>Batı</b><span class="tag t-shut">kapalı</span><span>metro inşaatı</span></li>
+  </ul>
+  <p class="part note hand">hangisi hızlıysa ajan onu seçiyor</p>
+</template>
+
+<template id="s-veri">
+  <p class="label">Veri</p>
+  <h2>Ajanın gördüğü üç katman</h2>
+  <ul class="plain">
+    <li class="part"><b>Yol ağı</b><span>OpenStreetMap</span></li>
+    <li class="part"><b>Toplu taşıma</b><span>909 sefer deseni</span></li>
+    <li class="part"><b>Trafik</b><span>72.967 İZUM ölçümü</span></li>
+  </ul>
+</template>
+
+<template id="s-mdp">
+  <p class="label">Yöntem · Markov karar süreci</p>
+  <h2>Her kavşak bir karar</h2>
+  <p><b>Durum:</b> konum + saat</p>
+  <p class="part"><b>Eylem:</b> hangi yoldan devam</p>
+  <p class="part"><b>Sonuç belirsiz:</b> trafik hafif ×0,85 ya da ağır ×1,4. Otobüste rötar ×2,5.</p>
+  <div class="part"><p><b>Value Iteration:</b> varıştan geriye, <span class="mark">beklenen süreyi</span> en küçük yapan yol.</p>
+  <p class="src">haritadaki dakikalar temsili</p></div>
+</template>
+
+<template id="s-kars">
+  <p class="label">Kozağaç → kampüs · 08:00</p>
+  <h2>Aynı yolculuk, iki karar</h2>
+  <p class="part"><span class="sw d"></span><b>Dijkstra</b> · 300 günün 120’sinde geç</p>
+  <div class="part"><p><span class="sw"></span><b>MDP ajanı</b> · <span class="mark">hiç geç kalmadı</span></p>
+  <p class="note hand">rötarlı aktarmadan kaçtı</p></div>
+</template>
+
+<template id="s-olcum">
+  <p class="label">Ölçüm</p>
+  <h2>Aynı 300 günü iki kez yaşattık</h2>
+  <p>Aynı trafik, aynı rötarlar: fark yalnızca rotadan.</p>
+  <p class="part"><span class="sq d"></span>Dijkstra: <b>120 gün</b> geç</p>
+  <p class="part"><span class="sq"></span>MDP ajanı: <b>0 gün</b></p>
+  <p class="src">her kare bir gün · Kozağaç 08:00</p>
+</template>
+
+<template id="s-sonuc">
+  <p class="label">Sonuç · toplu taşıma</p>
+  <h2>Geç kalma %20,6 azaldı</h2>
+  <p class="part"><span class="sq d"></span>Dijkstra · %23,4 gün geç</p>
+  <p class="part"><span class="sq"></span>MDP ajanı · %18,6 gün geç</p>
+  <div class="part row" style="margin-top:10px">
+    <div><p class="big" style="font-size:clamp(32px,2.8vw,44px)">1,02 → 0,61</p><p class="cap">dk ortalama gecikme</p></div>
+    <div><p class="big" style="font-size:clamp(32px,2.8vw,44px)">69,2 → 66,6</p><p class="cap">dk kötü gün</p></div>
+  </div>
+  <p class="src">28 yolculuk × 300 gün · %10 pay</p>
+</template>
+
+<template id="s-bes">
+  <p class="label">Kazanç nereden geliyor</p>
+  <h2>Beş yolculuk farkı yaratıyor</h2>
+  <p class="cap"><span class="sq d"></span>Dijkstra &nbsp; <span class="sq"></span>MDP · kötü gün süresi (dk)</p>
+  <p class="part" style="margin-top:10px">Kalan 23 yolculukta iki yöntem aynı rotayı seçiyor.</p>
+  <p class="part note hand">aynı rota → aynı sonuç</p>
+</template>
+
+<template id="s-araba">
+  <p class="label">Sonuç · araba</p>
+  <h2>Yüzde büyük, dakika küçük</h2>
+  <div class="part"><p class="big">%23,2 → %14,0</p><p class="cap">geç kalınan gün · %5 pay</p></div>
+  <div class="part" style="margin-top:10px"><p>Ortalama süre farkı yalnızca <span class="mark">0,3 dk</span>.</p>
+  <p class="note hand">ana sonuç: toplu taşıma</p></div>
+</template>
+
+<template id="s-demo">
+  <p class="label">Canlı demo</p>
+  <h2>Şimdi uygulamada deneyelim</h2>
+  <ol style="padding-left:20px;margin:0">
+    <li>Başlangıç noktasını seç</li>
+    <li>Saat, gün, hava, ulaşım türü</li>
+    <li>Rotayı hesapla: ajan düz, Dijkstra kesikli</li>
+  </ol>
+  <p class="src" id="demoLink">Streamlit uygulaması (bağlantı yayına alındığında eklenecek)</p>
+</template>
+
+<template id="s-sinir">
+  <p class="label">Dürüst bakış</p>
+  <h2>Sınırlar, sıradaki adımlar</h2>
+  <div class="part"><p class="mini">Sınırlar</p>
+  <ul class="tight">
+    <li>Araba testi yalnızca Buca ağında</li>
+    <li>Korelasyon 0,6 bir varsayım</li>
+    <li>Yağmur ve hafta sonu ölçülmedi</li>
+  </ul></div>
+  <div class="part"><p class="mini">Sırada</p>
+  <ul class="tight" style="margin:0">
+    <li>Varış saati ve geç kalma cezası</li>
+    <li>Korelasyonu İZUM’dan tahmin</li>
+    <li>Tam İzmir ağıyla test</li>
+  </ul></div>
+</template>
+
+<template id="s-son">
+  <div class="cover">
+    <h1 style="font-size:clamp(64px,9vw,140px);font-weight:700;line-height:.9;margin-bottom:22px">Teşekkürler</h1>
+    <p class="lead" style="font-size:clamp(24px,2.2vw,34px);color:var(--ink)">Sorularınızı alalım.</p>
+    <p class="team"><span>Funda Zeynep Şarkışla</span><span>Muhammetali Kaplan</span><span>Enes Toprak</span></p>
+    <p class="cap" style="margin-top:14px"><a href="https://github.com/kaplanali11/tinaztepe-routing-agent" style="color:inherit">github.com/kaplanali11/tinaztepe-routing-agent</a></p>
+  </div>
+</template>
+
+<script src="map.js"></script>
+<script>
+{
+const M = window.MAP;
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+
+// Harita
+$('#pMinor').setAttribute('d', M.minor);
+$('#pMid').setAttribute('d', M.mid); $('#pMidC').setAttribute('d', M.mid);
+$('#pMaj').setAttribute('d', M.major); $('#pMajC').setAttribute('d', M.major);
+const R = {sirM:M.routes.sirinyer.mdp, sirD:M.routes.sirinyer.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
+const rEl = {};
+for (const [k,d] of Object.entries(R)) {
+  const p = document.createElementNS(NS,'path');
+  p.setAttribute('d', d); p.setAttribute('class','rt '+(k.endsWith('M')?'m':'d'));
+  $('#routes').appendChild(p); rEl[k]=p;
+  p._len = p.getTotalLength();
+  p.style.strokeDasharray = p._len; p.style.strokeDashoffset = p._len;
+}
+const at = (k,f) => { const p=rEl[k], q=p.getPointAtLength(f*p._len); return [q.x,q.y]; };
+
+// Yer adları ve kapılar
+const pins = $('#pins');
+const addPin = (x,y,cls) => {
+  const g = document.createElementNS(NS,'g');
+  g.innerHTML = `<circle class="ring" cx="${x}" cy="${y}" r="14"/><circle class="${cls}" cx="${x}" cy="${y}" r="14"/>`;
+  pins.appendChild(g);
+};
+addPin(...M.gates.hukuk,'gate'); addPin(...M.gates.ust,'gate'); addPin(...M.closed.bati,'closed');
+for (const [n,[x,y]] of Object.entries(M.places)) if(n!=='Kampüs'){
+  const t=document.createElementNS(NS,'text'); t.setAttribute('x',x); t.setAttribute('y',y-22); t.setAttribute('text-anchor','middle'); t.textContent=n; pins.appendChild(t);
+}
+
+// ---- Sahneye bağlı arka plan nesneleri ----
+// Her nesne bir sahneye (s) aittir ve o sahnenin k. tıklamasında görünür; a. tıklamada ikinci durumuna geçer.
+const fx = [];
+const reg = (e, s, k=0, a) => { e.dataset.s=s; e.dataset.k=k; if(a!=null) e.dataset.a=a; fx.push(e); return e; };
+const objs = $('#objs');
+function bb(x, y, html, o){
+  const b = document.createElement('div');
+  b.className = 'bb' + (o.flat ? ' flat' : '');
+  b.style.left = x+'px'; b.style.top = y+'px';
+  b.style.fontSize = (o.size||24)+'px';
+  if (o.z) b.style.setProperty('--z', o.z+'px');
+  if (o.c) b.style.setProperty('--bc', o.c);
+  if (o.d) b.style.setProperty('--d', o.d+'s');
+  if (o.stem!=null) b.style.setProperty('--stem', o.stem+'em');
+  b.innerHTML = `<div class="bbi">${html}</div>`;
+  objs.appendChild(b); return reg(b, o.s, o.k||0);
+}
+function box(x, y, w, d, h, c, o){
+  const b = document.createElement('div'); b.className='bx';
+  Object.assign(b.style, {left:x+'px', top:y+'px', width:w+'px', height:d+'px'});
+  b.style.setProperty('--c', c); if (o.d) b.style.setProperty('--d', o.d+'s');
+  b.innerHTML =
+    `<i style="left:0;top:0;width:${w}px;height:${d}px;transform:translateZ(${h}px)"></i>`+
+    `<i class="f2" style="left:0;top:${-h}px;width:${w}px;height:${h}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`+
+    `<i class="f3" style="left:${-h}px;top:0;width:${h}px;height:${d}px;transform-origin:100% 50%;transform:rotateY(90deg)"></i>`+
+    `<i class="f3" style="left:${w}px;top:0;width:${h}px;height:${d}px;transform-origin:0 50%;transform:rotateY(-90deg)"></i>`+
+    `<i class="f1" style="left:0;top:${d-h}px;width:${w}px;height:${h}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`;
+  objs.appendChild(b); return reg(b, o.s, o.k||0);
+}
+function svgFx(layer, tag, attrs, s, k=0, text){
+  const e = document.createElementNS(NS, tag);
+  for (const [a,v] of Object.entries(attrs)) e.setAttribute(a, v);
+  e.classList.add('fxs'); if (text) e.innerHTML = text;
+  $('#fx'+layer).appendChild(e); return reg(e, s, k);
+}
+const C = {mdp:'var(--mdp)', dij:'var(--dij)', ink:'var(--ink)'};
+const [hx,hy] = M.gates.hukuk, [ux,uy] = M.gates.ust, [bx_,by_] = M.closed.bati;
+const [sx0,sy0] = M.places['Şirinyer'], [kx0,ky0] = M.places['Kozağaç'];
+
+// Sorun: Şirinyer’den çıkış, kapıda iki ayrı varış saati, kötü günde trafik
+bb(sx0, sy0, '<small>hafta içi</small>08:00 Şirinyer', {s:'sorun', size:22});
+bb(hx, hy, '<small>ortalama gün</small><span class="n">08:46</span>', {s:'sorun', k:1, size:24, c:C.mdp});
+bb(hx+120, hy+30, '<small>kötü gün</small><span class="n" style="color:var(--dij)">08:55</span>', {s:'sorun', k:2, size:24, c:C.dij, stem:4.2});
+svgFx(2, 'path', {d:R.sirD, class:'traffic'}, 'sorun', 2);
+
+// Kapılar
+bb(hx, hy, 'Hukuk kapısı <span class="tag t-open">açık</span>', {s:'kapi', k:1, size:13});
+bb(ux, uy, 'Üst kapı <span class="tag t-open">açık</span>', {s:'kapi', k:2, size:13});
+bb(bx_, by_, 'Batı kapısı <span class="tag t-shut">kapalı</span><small>metro inşaatı · 412 iptal</small>', {s:'kapi', k:3, size:13, c:C.dij});
+svgFx(2, 'path', {d:`M${bx_-26} ${by_-26}l52 52M${bx_+26} ${by_-26}l-52 52`, stroke:'var(--dij)', 'stroke-width':9, 'stroke-linecap':'round'}, 'kapi', 3);
+
+// Veri: üç katman, her tıklamada biri havaya kalkar
+svgFx(0, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 1, 'Yol ağı <tspan dx="14">OpenStreetMap · OSMnx</tspan>');
+svgFx(1, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 2, 'Toplu taşıma <tspan dx="14">ESHOT · İZBAN · Metro · Tramvay</tspan>');
+svgFx(2, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 3, 'Trafik <tspan dx="14">İZUM · 72.967 ölçüm</tspan>');
+svgFx(2, 'path', {d:M.major, class:'traffic'}, 'veri', 3);
+
+// MDP: araba rotasının iki yola ayrıldığı kavşak = karar anı
+const sample = (k, step=6) => { const p=rEl[k], n=Math.ceil(p._len/step); return Array.from({length:n+1},(_,i)=>{const q=p.getPointAtLength(Math.min(p._len,i*step)); return [q.x,q.y,i*step];}); };
+const SM = sample('carM'), SD = sample('carD');
+const near = (pt, arr) => Math.min(...arr.map(q=>Math.hypot(q[0]-pt[0], q[1]-pt[1])));
+let dvi = SM.findIndex(pt => near(pt, SD) > 14);
+if (dvi < 1) dvi = Math.floor(SM.length*.3);
+const DV = SM[Math.max(0, dvi-2)];
+const dvD = SD.reduce((b,q)=>Math.hypot(q[0]-DV[0],q[1]-DV[1]) < Math.hypot(b[0]-DV[0],b[1]-DV[1]) ? q : b);
+const onM = rEl.carM.getPointAtLength(Math.min(rEl.carM._len, DV[2]+260));
+const onD = rEl.carD.getPointAtLength(Math.min(rEl.carD._len, dvD[2]+260));
+bb(DV[0], DV[1], '<small>durum</small>kavşak · 08:05', {s:'mdp', size:15, stem:2.2});
+bb(onM.x, onM.y, '<small>eylem</small>A yolu', {s:'mdp', k:1, size:14, c:C.mdp});
+bb(onD.x, onD.y, '<small>eylem</small>B yolu', {s:'mdp', k:1, size:14, c:C.dij, d:.15});
+bb(onM.x, onM.y, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:14, stem:6.6});
+bb(onD.x, onD.y, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:14, stem:6.6, d:.15});
+{ // Value Iteration: kampüsten geriye doğru yayılan "kalan beklenen süre" (temsili)
+  const L = rEl.carM._len, from = DV[2]/L;
+  for (let i=0;i<5;i++){
+    const f = 1 - (i+.5)*(1-from)/5, [x,y] = at('carM', f);
+    bb(x, y, `V ≈ ${Math.max(1,Math.round(22*(1-f)))} dk`, {s:'mdp', k:3, size:13, stem:1.2, c:C.mdp, d:.12+i*.28});
+  }
+}
+
+// Karşılaştırma: iki rotanın ortasında sonuç etiketleri
+{ const [dx,dy]=at('kozD',.42), [mx,my]=at('kozM',.5);
+  bb(kx0-40, ky0+30, '08:00 çıkış', {s:'kars', size:16});
+  bb(dx, dy, '<small>Dijkstra</small><span class="n">37,4</span> dk · kötü gün 46,4', {s:'kars', k:1, size:18, c:C.dij});
+  bb(mx, my, '<small>MDP ajanı · ESHOT 465</small><span class="n">36,7</span> dk · kötü gün 40,3', {s:'kars', k:2, size:18, c:C.mdp}); }
+
+// Ölçüm: her kare bir gün; geç kalınan günler yükselir
+function grid(x, y, s, a, lateSet, mdp){
+  const g = document.createElement('div'); g.className = 'grid3' + (mdp?' mdp':'');
+  g.style.left=x+'px'; g.style.top=y+'px';
+  let h=''; for (let i=0;i<300;i++){ const c=i%20, r=Math.floor(i/20);
+    h += `<div class="tl${lateSet && lateSet.has(i)?' late':''}" style="left:${c*16}px;top:${r*16}px;--i:${i}">${lateSet && lateSet.has(i)?'<b></b>':''}</div>`; }
+  g.innerHTML = h; objs.appendChild(g); return reg(g, s, 0, a);
+}
+{ const late=new Set(); let seed=7; while(late.size<120){ seed=(seed*16807)%2147483647; late.add(seed%300); }
+  grid(880, 300, 'olcum', 1, late, false);
+  grid(1300, 300, 'olcum', 2, null, true);
+  bb(1036, 560, 'Dijkstra', {s:'olcum', size:20, stem:.4, c:C.dij});
+  bb(1456, 560, 'MDP ajanı', {s:'olcum', size:20, stem:.4, c:C.mdp});
+  bb(1036, 420, '<span class="n" style="color:var(--dij)">120</span> gün geç', {s:'olcum', k:1, size:22, z:60, c:C.dij, d:.7});
+  bb(1456, 420, '<span class="n" style="color:var(--mdp)">0</span> gün geç', {s:'olcum', k:2, size:22, z:20, c:C.mdp, d:.4}); }
+
+// Sonuç: kampüsün yanında iki sütun, yükseklik = geç kalınan gün oranı
+{ const X=1470, Y=600, H=11;
+  box(X, Y, 80, 80, 23.4*H, C.dij, {s:'sonuc', k:1});
+  box(X+130, Y, 80, 80, 18.6*H, C.mdp, {s:'sonuc', k:2});
+  bb(X+40, Y+40, '<span class="n">%23,4</span>', {s:'sonuc', k:1, size:24, z:23.4*H, stem:.6, c:C.dij, d:.9});
+  bb(X+170, Y+40, '<span class="n">%18,6</span>', {s:'sonuc', k:2, size:24, z:18.6*H, stem:.6, c:C.mdp, d:.9});
+  bb(X+40, Y+120, 'Dijkstra', {s:'sonuc', k:1, size:18, stem:.3, flat:1});
+  bb(X+170, Y+120, 'MDP ajanı', {s:'sonuc', k:2, size:18, stem:.3, flat:1});
+  bb(X+105, Y+40, '<small>ortalama gecikme</small>1,02 → <b style="color:var(--mdp)">0,61</b> dk', {s:'sonuc', k:3, size:18, z:23.4*H+90, c:C.mdp}); }
+
+// Beş yolculuk: kötü gün (P90) süresi, dakika başına 2,2 px
+{ const T=[['Kozağaç','08:00',40.3,46.4],['Şirinyer','08:00',50.2,55.3],['Kemer','17:30',82.4,104.8],['Karşıyaka','08:00',119.2,132.2],['Karşıyaka','17:30',118.7,144.7]];
+  const H=2.2, Y=560;
+  T.forEach(([n,t,m,d],i)=>{ const X=860+i*150;
+    box(X, Y, 48, 48, d*H, C.dij, {s:'bes', d:i*.12});
+    box(X+58, Y, 48, 48, m*H, C.mdp, {s:'bes', d:i*.12+.06});
+    bb(X+24, Y+24, String(d).replace('.',','), {s:'bes', size:16, z:d*H, stem:.4, c:C.dij, d:1+i*.12});
+    bb(X+82, Y+24, String(m).replace('.',','), {s:'bes', size:16, z:m*H, stem:.4, c:C.mdp, d:1.05+i*.12});
+    bb(X+53, Y+120, `${n}<small>${t}</small>`, {s:'bes', size:17, stem:.2, flat:1});
+  });
+  // kalan 23 yolculuk: iki yöntem aynı, sütunlar eşit (yalnızca işaret, yükseklik yok)
+  for (let i=0;i<23;i++){ const X=860+(i%12)*58, Yr=Y+210+Math.floor(i/12)*58;
+    box(X, Yr, 22, 22, 6, 'var(--tile)', {s:'bes', k:1, d:i*.03}); box(X+24, Yr, 22, 22, 6, 'var(--tile)', {s:'bes', k:1, d:i*.03}); }
+  bb(1210, Y+330, '23 yolculuk: aynı rota, aynı sonuç', {s:'bes', k:1, size:18, stem:.6, d:.6}); }
+
+// Araba: iki rota, kötü günde Dijkstra’nın yolunda trafik
+{ const [dx,dy]=at('carD',.55), [mx,my]=at('carM',.45);
+  bb(dx, dy, '<small>Dijkstra</small><span class="n">%23,2</span> gün geç', {s:'araba', k:1, size:18, c:C.dij});
+  bb(mx, my, '<small>MDP ajanı</small><span class="n">%14,0</span> gün geç', {s:'araba', k:1, size:18, c:C.mdp, d:.2});
+  bb(hx+40, hy+20, '<small>ortalama süre</small>22,2 → 21,9 dk', {s:'araba', k:2, size:18, stem:3});
+  svgFx(2, 'path', {d:R.carD, class:'traffic'}, 'araba', 2); }
+
+// Demo
+bb(hx, hy, 'buraya varıyoruz', {s:'demo', size:14, c:C.mdp});
+
+// Sınırlar: test yalnızca Buca kutusunda; dışı ve yağmur bilinmiyor
+svgFx(2, 'rect', {x:8, y:8, width:1984, height:1332, class:'bound'}, 'sinir', 1);
+bb(1000, 1330, 'test alanı: yalnızca Buca yol ağı', {s:'sinir', k:1, size:40, stem:.5, c:C.dij});
+svgFx(0, 'rect', {x:-700, y:-480, width:3400, height:2308, class:'bound next'}, 'sinir', 2);
+bb(1000, -470, 'sırada: tam İzmir ağı', {s:'sinir', k:2, size:46, stem:.5, c:C.mdp});
+
+// ---- Sahneler ----
+// cam: x,y haritadaki odak (px), s yakınlık, rx eğim, rz dönüş
+const scenes = [
+  {t:'kapak', name:'Kalkış',        parts:0, cam:{x:620,y:600,s:.66,rx:54,rz:-16}, routes:['sirM'], cover:1},
+  {t:'sorun', name:'Sorun',         parts:3, cam:{x:940,y:570,s:.7,rx:50,rz:-6}, routes:['sirD']},
+  {t:'kapi',  name:'Kapılar',       parts:4, cam:{x:1480,y:790,s:1.6,rx:54,rz:6}, routes:[[],[],[],[],['sirM','kozM']], gates:1},
+  {t:'veri',  name:'Veri',          parts:3, cam:{x:1000,y:760,s:.5,rx:62,rz:-28}, routes:[[],[],['sirM','kozM'],['sirM','kozM']]},
+  {t:'mdp',   name:'MDP',           parts:3, cam:{x:DV[0]+300,y:DV[1]+120,s:1.35,rx:56,rz:4}, routes:['carM','carD'], nobus:1},
+  {t:'kars',  name:'Karşılaştırma', parts:2, cam:{x:1100,y:690,s:1.05,rx:48,rz:-6}, routes:[[],['kozD'],['kozD','kozM']]},
+  {t:'olcum', name:'Ölçüm',         parts:2, cam:{x:1140,y:470,s:1.2,rx:56,rz:0}, routes:['kozD','kozM']},
+  {t:'sonuc', name:'Sonuç',         parts:3, cam:{x:1580,y:640,s:1.15,rx:62,rz:-10}, routes:['sirM','kozM']},
+  {t:'bes',   name:'Beş yolculuk',  parts:2, cam:{x:1200,y:640,s:.9,rx:60,rz:-4}, routes:[]},
+  {t:'araba', name:'Araba',         parts:2, cam:{x:900,y:560,s:.9,rx:50,rz:-14}, routes:['carD','carM']},
+  {t:'demo',  name:'Demo',          parts:0, cam:{x:1540,y:830,s:1.7,rx:34,rz:0}, routes:['sirM','kozM'], gates:1},
+  {t:'sinir', name:'Sınırlar',      parts:2, cam:{x:1000,y:674,s:.4,rx:52,rz:10}, routes:[], rain:1},
+  {t:'son',   name:'Varış',         parts:0, cam:{x:620,y:600,s:.62,rx:52,rz:-376}, routes:['sirM','kozM','carM'], cover:1},
+];
+const steps = [];
+scenes.forEach((sc,i)=>{ for(let k=0;k<=sc.parts;k++) steps.push([i,k]); });
+
+// Rotaları göster/gizle, çizerek getir
+let busPaths=[], bus2Paths=[];
+function showRoutes(list, nobus){
+  for (const [k,p] of Object.entries(rEl)) {
+    const on = list.includes(k);
+    if (on && !p.classList.contains('on')) {
+      p.style.transition='none'; p.style.strokeDasharray=p._len; p.style.strokeDashoffset=p._len;
+      p.getBoundingClientRect();
+      p.classList.add('on');
+      p.style.transition='stroke-dashoffset 1.8s cubic-bezier(.65,.02,.2,1) .5s, opacity .6s';
+      p.style.strokeDashoffset=0;
+      if (k.endsWith('D')) setTimeout(()=>{ if(p.classList.contains('on')){p.style.transition='opacity .6s';p.style.strokeDasharray='16 12';p.style.strokeDashoffset=0;} }, 2400);
+    } else if (!on) p.classList.remove('on');
+  }
+  busPaths = nobus ? [] : list.filter(k=>k.endsWith('M')).map(k=>rEl[k]);
+  bus2Paths = nobus ? [] : list.filter(k=>k.endsWith('D')).map(k=>rEl[k]);
+}
+
+const map = $('#map'), world = $('#world');
+function camera(c){
+  map.style.transform = `rotateX(${c.rx}deg) rotateZ(${c.rz}deg) scale(${c.s}) translate(${-c.x}px,${-c.y}px)`;
+  map.style.setProperty('--rz', c.rz); map.style.setProperty('--rx', c.rx);
+}
+
+// Adım değişimi
+const panel = $('#panel');
+let cur = -1, curScene = -1, swapT;
+function render(i){
+  i = Math.max(0, Math.min(steps.length-1, i));
+  const [si,k] = steps[i]; const sc = scenes[si];
+  const sceneChanged = si !== curScene;
+  cur = i;
+  const apply = () => {
+    const [si, k] = steps[cur]; const sc = scenes[si];
+    if (panel.dataset.scene !== String(si)) {
+      panel.dataset.scene = si;
+      panel.innerHTML = document.getElementById('s-'+sc.t).innerHTML;
+      panel.className = sc.cover ? 'cover' : (si%2 ? 'alt' : '');
+    }
+    panel.querySelectorAll('.part').forEach((p,n)=>p.classList.toggle('on', n < k));
+    panel.classList.remove('out');
+  };
+  if (sceneChanged && curScene !== -1) { panel.classList.add('out'); clearTimeout(swapT); swapT=setTimeout(apply, 420); }
+  else if (!swapT || panel.dataset.scene === String(si)) apply();
+  curScene = si;
+  camera(sc.cam);
+  const rl = Array.isArray(sc.routes[0]) ? sc.routes[Math.min(k, sc.routes.length-1)] : sc.routes;
+  showRoutes(rl, sc.nobus);
+  for (const e of fx) {
+    const on = e.dataset.s === sc.t && k >= +e.dataset.k;
+    e.classList.toggle('v', on);
+    if (e.dataset.a) e.classList.toggle('a', on && k >= +e.dataset.a);
+  }
+  const b = document.body.classList;
+  b.toggle('up1', sc.t==='veri' && k>=2);
+  b.toggle('up2', sc.t==='veri' && k>=3);
+  b.toggle('gates', !!sc.gates);
+  b.toggle('rain', !!sc.rain && k>=1);
+  stopsEl.querySelectorAll('button').forEach((bt,n)=>{ bt.classList.toggle('done', n<si); bt.classList.toggle('now', n===si); bt.setAttribute('aria-current', n===si?'step':'false'); });
+  $('#fill').style.width = (si/(scenes.length-1)*100)+'%';
+  $('#count').textContent = `Durak ${si+1}/${scenes.length} · ${sc.name}`;
+  if (location.hash !== '#adim-'+(i+1)) history.replaceState(null,'','#adim-'+(i+1));
+}
+const stopsEl = $('#stops');
+stopsEl.innerHTML = scenes.map((s,n)=>`<button type="button" data-s="${n}" aria-label="${s.name}"><span>${s.name}</span></button>`).join('');
+stopsEl.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; e.stopPropagation(); render(steps.findIndex(([si])=>si===+b.dataset.s)); });
+
+const next = () => render(cur+1), prev = () => render(cur-1);
+
+// Tıklama: ekranın sol yarısı geri, sağ yarısı ileri
+const stage = $('#stage');
+const side = x => x < innerWidth/2 ? -1 : 1;
+document.addEventListener('click', e => {
+  if (e.target.closest('a,button,#tools,#line')) return;
+  side(e.clientX) < 0 ? prev() : next();
+});
+let tx=0, ty=0, ax=0, ay=0;
+document.addEventListener('pointermove', e => {
+  stage.classList.toggle('back', side(e.clientX) < 0);
+  panel.style.cursor = side(e.clientX) < 0 ? 'w-resize' : 'e-resize';
+  tx = (e.clientX/innerWidth-.5); ty = (e.clientY/innerHeight-.5);
+});
+document.addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key==='Home') render(0); else if (e.key==='End') render(steps.length-1);
+  else if (e.key==='f' || e.key==='F') toggleFs();
+});
+let sx=null;
+document.addEventListener('touchstart', e => { sx=e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', e => { if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if (Math.abs(dx)>50){ e.preventDefault(); dx<0?next():prev(); } });
+function toggleFs(){ try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }catch(_){} }
+$('#fs').addEventListener('click', e => { e.stopPropagation(); toggleFs(); });
+
+// Canlı arka plan: imleçle hafif 3B eğilme, rotada ilerleyen otobüs, sınır sahnesinde yağmur
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bus=$('#bus'), bus2=$('#bus2'), rain=$('#rain'), rc=rain.getContext('2d');
+const drops = Array.from({length:160},()=>({x:Math.random(), y:Math.random(), v:.6+Math.random()*.7}));
+function place(el, paths, speed, t){
+  if (!paths.length || !paths[0].classList.contains('on')) { el.classList.remove('on'); return; }
+  const p = paths[Math.floor(t*speed) % paths.length] || paths[0];
+  const pt = p.getPointAtLength(((t*speed) % 1)*p._len);
+  el.setAttribute('cx', pt.x); el.setAttribute('cy', pt.y); el.classList.add('on');
+}
+let t0 = performance.now(), last = t0;
+function tick(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  ax += (tx-ax)*.05; ay += (ty-ay)*.05;
+  const drift = reduce ? 0 : Math.sin((now-t0)/5200)*1.2;
+  world.style.transform = `rotateX(${(-ay*5).toFixed(2)}deg) rotateY(${(ax*7+drift).toFixed(2)}deg)`;
+  if (!reduce) { const t=(now-t0)/1000; place(bus, busPaths, 1/14, t); place(bus2, bus2Paths, 1/16, t+4); }
+  if (document.body.classList.contains('rain') && !reduce) {
+    const W = rain.width = innerWidth, H = rain.height = innerHeight;
+    rc.strokeStyle = getComputedStyle(document.body).getPropertyValue('--mdp') || '#1F55E8';
+    rc.globalAlpha = .35; rc.lineWidth = 1.5; rc.beginPath();
+    for (const d of drops) { d.y += d.v*dt*1.4; d.x -= d.v*dt*.25; if (d.y>1){ d.y-=1; d.x=Math.random()*1.2; } if (d.x<0) d.x+=1.2;
+      const x=d.x*W, y=d.y*H; rc.moveTo(x,y); rc.lineTo(x-5,y+22); }
+    rc.stroke();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// Başlangıç: adres #adim-N ya da kaydedilmiş durum
+const start = d => {
+  const h = /^#adim-(\d+)$/.exec(location.hash);
+  render(d && Number.isInteger(d.i) ? d.i : h ? +h[1]-1 : 0);
+};
+window.claude?.hot?.snapshot?.(() => ({i:cur}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
+addEventListener('hashchange', () => { const h=/^#adim-(\d+)$/.exec(location.hash); if(h && +h[1]-1!==cur) render(+h[1]-1); });
+}
+</script>
+</body>
+</html>
