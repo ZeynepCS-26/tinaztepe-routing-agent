@@ -62,6 +62,22 @@ CLOSED_GATES: Dict[str, ClosedGate] = {
                        38.37585, 27.19360, 150.0),
 }
 
+# Toplu taşımada kullanıcının seçebileceği kampüs içi iniş durakları (ESHOT stop_id, iki yön).
+# Hukuk kapısından girenler: Spor Salonu, Kütüphane, Mühendislik; 2. kapıdan girenler (213, 277,
+# 290, 390, 690): Kampüs Çıkış, Teknopark, Fen Edebiyat ... (GTFS durak sıralarından).
+CAMPUS_STOPS: Dict[str, Tuple[str, ...]] = {
+    "Spor Salonu": ("40889", "40890"),
+    "Kütüphane": ("40891", "40892"),
+    "Mühendislik Fakültesi": ("40127", "40128"),
+    "Mimarlık Fakültesi": ("40129", "40130"),
+    "Teknopark": ("40901", "40902"),
+    "Sosyal Tesisler": ("40895", "40896"),
+    "Fen Edebiyat": ("40898",),
+    "İşletme Fakültesi": ("40897",),
+    "Tınaztepe Yerleşke Son Durak": ("40894", "41336", "41416"),
+    "Kampüs Çıkış": ("41447", "41448"),
+}
+
 # Eski API uyumluluğu: "dogu" Hukuk tarafındaki (Buca Doğu) kapı olarak yorumlanır
 GATE_ALIASES: Dict[str, str] = {"dogu": "hukuk", "doğu": "hukuk"}
 
