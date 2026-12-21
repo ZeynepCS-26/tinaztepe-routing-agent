@@ -17,6 +17,7 @@ import folium
 import networkx as nx
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit_folium import st_folium
 
 from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CLOSED_GATES
@@ -134,10 +135,27 @@ if DATA["road_graph"] == "buca":
     st.info("Bu sürümde araba rotaları **Buca yol ağı** ile hesaplanıyor; Buca dışından başlayan "
             "araba rotaları bulunamayabilir. Toplu taşıma tüm İzmir'i kapsar.", icon="ℹ️")
 
+# Yüklenme ekranı: "ROTA hesaplanıyor", O harfi (yol halkası) tekerlek gibi döner.
+LOADER_HTML = (
+    "<style>@keyframes rota-spin{to{transform:rotate(360deg)}}"
+    ".rota-loader{position:fixed;inset:0;z-index:999990;display:flex;align-items:center;"
+    "justify-content:center;background:rgba(14,17,23,.55);backdrop-filter:blur(2px);}"
+    ".rota-card{background:#161a22;border:1px solid #2b313c;border-radius:16px;padding:1.6rem 2.2rem;"
+    "text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.45);}"
+    ".rota-word{font-size:3.2rem;font-weight:800;letter-spacing:.06em;line-height:1.1;color:#fafafa;}"
+    ".rota-word svg,[aria-label=\"ROTA\"] svg{animation:rota-spin 1.1s linear infinite;transform-origin:50% 50%;}"
+    ".rota-sub{margin-top:.5rem;color:#c9ced6;font-size:1.05rem;}</style>"
+    '<div class="rota-loader" role="status" aria-live="polite"><div class="rota-card">'
+    f'<div class="rota-word">R{ROAD_O_SVG}TA</div>'
+    '<div class="rota-sub">Rota hesaplanıyor…</div></div></div>'
+)
+
 if go and origin is not None:
     modes = ["car", "transit"] if mode == "both" else [mode]
     results, errors = {}, {}
-    with st.spinner("Ajan MDP'yi çözüyor (ilk sorguda yol ağı yüklenir, biraz sürebilir)…"):
+    loader = st.empty()
+    loader.markdown(LOADER_HTML, unsafe_allow_html=True)
+    try:
         for m in modes:
             try:
                 results[m] = run_planner(origin[0], origin[1], hour, day_type, m, weather, gate)
@@ -146,6 +164,9 @@ if go and origin is not None:
             except nx.NetworkXException:
                 errors[m] = ("Bu başlangıç noktasından kampüse yol ağında bağlantı bulunamadı "
                              "(nokta yüklü yol ağının dışında olabilir).")
+    finally:
+        loader.empty()
+    st.session_state.scroll_to_result = True
     st.session_state.results = results
     st.session_state.errors = errors
     st.session_state.query = dict(origin=origin, time=dep_t.strftime("%H:%M"), day=day_label,
@@ -157,7 +178,7 @@ errors: dict = st.session_state.get("errors", {})
 # --------------------------------------------------------------------------- #
 # Harita
 # --------------------------------------------------------------------------- #
-col_map, col_info = st.columns([3, 2], gap="medium")
+col_map = st.container()
 
 with col_map:
     fmap = folium.Map(location=list(CAMPUS_CENTER), zoom_start=13, control_scale=True, tiles="OpenStreetMap")
@@ -203,7 +224,8 @@ with col_map:
 # --------------------------------------------------------------------------- #
 # Sonuç paneli
 # --------------------------------------------------------------------------- #
-with col_info:
+st.markdown('<div id="rota-sonuc"></div>', unsafe_allow_html=True)
+with st.container():
     for m, msg in errors.items():
         st.warning(f"{MODE_TR[m]}: {msg}")
 
@@ -234,8 +256,9 @@ with col_info:
                 "İyileşme": f"%{r['improvement_pct']:.1f}",
             } for m, r in results.items()]), hide_index=True, width="stretch")
 
-        for m, r in results.items():
-            with st.container(border=True):
+        cols = st.columns(len(results), gap="medium")
+        for col, (m, r) in zip(cols, results.items()):
+            with col.container(border=True):
                 st.markdown(f"#### {MODE_TR[m]} → {r['entry_gate']}")
                 c1, c2 = st.columns(2)
                 diff = r["expected_min"] - r["baseline_expected_min"]
@@ -259,3 +282,13 @@ with col_info:
         st.download_button("Sonucu JSON olarak indir",
                            json.dumps(results, ensure_ascii=False, indent=2),
                            file_name="rota_sonucu.json", mime="application/json")
+
+    # Yeni hesaplamadan sonra sayfa sonuç bölümüne kayar.
+    if st.session_state.pop("scroll_to_result", False):
+        components.html(
+            "<script>const d=window.parent.document;"
+            "const go=()=>{const el=d.getElementById('rota-sonuc');"
+            "if(el){el.scrollIntoView({behavior:'smooth',block:'start'});}};"
+            "setTimeout(go,300);setTimeout(go,1200);</script>",
+            height=0,
+        )
