@@ -20,7 +20,7 @@ from typing import Dict, List, Tuple
 import networkx as nx
 
 try:
-    from core.campus import ACTIVE_GATES, CAMPUS_CENTER, resolve_gates
+    from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, resolve_gates
     from core.delay_model import DelayMatrix
     from core.graph_adapter import (corridor_subgraph, free_flow_minutes,
                                     load_drive_graph, nearest_node)
@@ -28,7 +28,7 @@ try:
     from core.transit_graph import (attach_campus_goal, attach_point,
                                     build_transit_graph, load_patterns)
 except ImportError:  # pragma: no cover
-    from campus import ACTIVE_GATES, CAMPUS_CENTER, resolve_gates
+    from campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, resolve_gates
     from delay_model import DelayMatrix
     from graph_adapter import (corridor_subgraph, free_flow_minutes,
                                load_drive_graph, nearest_node)
@@ -233,8 +233,12 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
 
 
 def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
-                       weather: str, gate_key: str) -> RouteResult:
-    gate = ACTIVE_GATES[gate_key]
+                       weather: str, gate_key: str, dest_stop: str = "") -> RouteResult:
+    """dest_stop verilirse varış, kampüs içindeki o durak olur (kapı seçimi gerekmez)."""
+    gate = ACTIVE_GATES.get(gate_key, ACTIVE_GATES["hukuk"])
+    stops = CAMPUS_STOPS[dest_stop] if dest_stop else gate.campus_stops
+    arrival = dest_stop if dest_stop else (gate.arrival_label or gate.label)
+    entry = f"{dest_stop} durağı" if dest_stop else gate.label
     gtfs_day = day_type if day_type in ("weekday", "saturday", "sunday") else "weekday"
     key = f"patterns_{gtfs_day}"
     if key not in _cache:
@@ -243,7 +247,9 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     origin = attach_point(g, lat, lon, goal=False)
     # Kapıya yalnızca o kapıya hizmet eden duraklar bağlanır (strict yarıçap)
     # Varış: kapıdan giren hatların kampüs içindeki ilk durağı (kapıya geri yürünmez)
-    goal = attach_campus_goal(g, gate.campus_stops, name=gate.arrival_label or gate.label)
+    goal = attach_campus_goal(g, stops, name=arrival)
+    if goal is None and dest_stop:
+        raise ValueError(f"Bu saatte {dest_stop} durağına sefer bulunamadı.")
     if goal is None:
         goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
                             radius_m=gate.attach_radius_m, strict=True, name=gate.label)
@@ -251,7 +257,7 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
         base = nx.shortest_path_length(g, origin, goal, weight="free_min")
         dijk_nodes = nx.shortest_path(g, origin, goal, weight="free_min")
     except nx.NetworkXNoPath:
-        raise ValueError(f"Bu saatte {gate.label} için toplu taşıma bağlantısı bulunamadı.")
+        raise ValueError(f"Bu saatte {entry} için toplu taşıma bağlantısı bulunamadı.")
 
     sub = corridor_subgraph(g, origin, goal, slack=1.15, extra_min=3.0)
     t_fn, d_fn, h_fn, src_label = _delay_fns(day_type, hour, weather)
@@ -263,12 +269,12 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     nodes = [origin] + [a.target for a in actions]
     coords = [(sub.nodes[n]["lat"], sub.nodes[n]["lon"]) for n in nodes]
     base_coords = [(g.nodes[n]["lat"], g.nodes[n]["lon"]) for n in dijk_nodes]
-    steps, lines = _summarize_transit_steps(sub, nodes, actions, gate.arrival_label or gate.label)
+    steps, lines = _summarize_transit_steps(sub, nodes, actions, arrival)
     exp_min = agent.compute_value(start)[0]
     base_exp = _evaluate_dijkstra_path(agent, g, dijk_nodes, hour * 60, "transit")
     return RouteResult(
         mode="transit", hour=hour, day_type=day_type, weather=weather,
-        entry_gate=gate.label, gate_key=gate_key,
+        entry_gate=entry, gate_key="durak" if dest_stop else gate_key,
         expected_min=exp_min, free_flow_min=base, baseline_expected_min=base_exp,
         distance_km=0.0, coords=coords, baseline_coords=base_coords,
         lines=lines, steps=steps, traffic_source=src_label,
@@ -283,8 +289,10 @@ def plan_car(lat: float, lon: float, hour: float, day_type: str = "weekday",
 
 
 def plan_transit(lat: float, lon: float, hour: float, day_type: str = "weekday",
-                 weather: str = "clear", gate: str = "auto") -> RouteResult:
-    """ESHOT + İZBAN + Metro + Tramvay ile açık kapılardan en hızlısına rota."""
+                 weather: str = "clear", gate: str = "auto", dest_stop: str = "") -> RouteResult:
+    """ESHOT + İZBAN + Metro + Tramvay ile açık kapılardan en hızlısına (ya da seçilen durağa) rota."""
+    if dest_stop:
+        return _plan_transit_gate(lat, lon, hour, day_type, weather, "hukuk", dest_stop=dest_stop)
     results: List[RouteResult] = []
     last_err = None
     for k in resolve_gates(gate):
@@ -298,12 +306,14 @@ def plan_transit(lat: float, lon: float, hour: float, day_type: str = "weekday",
 
 
 def plan_route(lat: float, lon: float, hour: float, day_type: str = "weekday",
-               mode: str = "car", weather: str = "clear", gate: str = "auto") -> RouteResult:
-    """Arayüzün çağıracağı genel fonksiyon (mode: 'car'|'transit', gate: 'auto'|'hukuk'|'ust')."""
+               mode: str = "car", weather: str = "clear", gate: str = "auto",
+               dest_stop: str = "") -> RouteResult:
+    """Arayüzün çağıracağı genel fonksiyon (mode: 'car'|'transit', gate: 'auto'|'hukuk'|'ust',
+    dest_stop: toplu taşımada kampüs içi iniş durağı, boşsa ilk kampüs durağı)."""
     if mode == "car":
         return plan_car(lat, lon, hour, day_type, weather, gate)
     if mode == "transit":
-        return plan_transit(lat, lon, hour, day_type, weather, gate)
+        return plan_transit(lat, lon, hour, day_type, weather, gate, dest_stop)
     raise ValueError("mode 'car' veya 'transit' olmalıdır.")
 
 
