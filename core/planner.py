@@ -25,14 +25,16 @@ try:
     from core.graph_adapter import (corridor_subgraph, free_flow_minutes,
                                     load_drive_graph, nearest_node)
     from core.mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
-    from core.transit_graph import attach_point, build_transit_graph, load_patterns
+    from core.transit_graph import (attach_campus_goal, attach_point,
+                                    build_transit_graph, load_patterns)
 except ImportError:  # pragma: no cover
     from campus import ACTIVE_GATES, CAMPUS_CENTER, resolve_gates
     from delay_model import DelayMatrix
     from graph_adapter import (corridor_subgraph, free_flow_minutes,
                                load_drive_graph, nearest_node)
     from mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
-    from transit_graph import attach_point, build_transit_graph, load_patterns
+    from transit_graph import (attach_campus_goal, attach_point,
+                               build_transit_graph, load_patterns)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROAD_PATH = os.path.join(ROOT, "data", "izmir_full_drive.graphml")
@@ -240,8 +242,11 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     g = build_transit_graph(_cache[key], int(hour))
     origin = attach_point(g, lat, lon, goal=False)
     # Kapıya yalnızca o kapıya hizmet eden duraklar bağlanır (strict yarıçap)
-    goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
-                        radius_m=gate.attach_radius_m, strict=True, name=gate.label)
+    # Varış: kapıdan giren hatların kampüs içindeki ilk durağı (kapıya geri yürünmez)
+    goal = attach_campus_goal(g, gate.campus_stops, name=gate.arrival_label or gate.label)
+    if goal is None:
+        goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
+                            radius_m=gate.attach_radius_m, strict=True, name=gate.label)
     try:
         base = nx.shortest_path_length(g, origin, goal, weight="free_min")
         dijk_nodes = nx.shortest_path(g, origin, goal, weight="free_min")
@@ -258,7 +263,7 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     nodes = [origin] + [a.target for a in actions]
     coords = [(sub.nodes[n]["lat"], sub.nodes[n]["lon"]) for n in nodes]
     base_coords = [(g.nodes[n]["lat"], g.nodes[n]["lon"]) for n in dijk_nodes]
-    steps, lines = _summarize_transit_steps(sub, nodes, actions, gate.label)
+    steps, lines = _summarize_transit_steps(sub, nodes, actions, gate.arrival_label or gate.label)
     exp_min = agent.compute_value(start)[0]
     base_exp = _evaluate_dijkstra_path(agent, g, dijk_nodes, hour * 60, "transit")
     return RouteResult(
