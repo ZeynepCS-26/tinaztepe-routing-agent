@@ -92,6 +92,129 @@ st.sidebar.markdown(
     f'margin:0 0 0.6rem 0;">R{ROAD_O_SVG}TA</div>',
     unsafe_allow_html=True,
 )
+
+# --------------------------------------------------------------------------- #
+# Giriş: kayıt / kurumsal başvuru / demo (DEMO: kayıtlar yalnızca bu oturumda tutulur)
+# --------------------------------------------------------------------------- #
+ORG_TYPES = {"Otobüs işletmesi (ESHOT vb.)": "bus", "Taksi / taksi durağı": "taxi"}
+ROLE_TR = {"bireysel": "Bireysel", "kurumsal": "Kurumsal", "demo": "Demo"}
+st.session_state.setdefault("auth", None)
+st.session_state.setdefault("screen", "home")
+
+
+def _go(screen: str) -> None:
+    st.session_state.screen = screen
+    st.rerun()
+
+
+def _landing() -> None:
+    st.markdown(
+        '<div style="font-size:3.4rem;font-weight:800;letter-spacing:0.06em;line-height:1.1;'
+        f'margin:1rem 0 0.4rem 0;">R{ROAD_O_SVG}TA</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("#### Tınaztepe Akıllı Rotalama Ajanı")
+    st.caption("Trafik ve sefer gecikmesi belirsizliği altında DEÜ Tınaztepe Kampüsü'ne en güvenilir yol.")
+    scr = st.session_state.screen
+
+    if scr == "home":
+        c1, c2 = st.columns(2, gap="large")
+        with c1.container(border=True):
+            st.markdown("### Bireysel kullanım")
+            st.write("Öğrenci ve personel: kampüse araba ya da otobüsle en güvenilir rota ve hat önerisi.")
+            if st.button("Kayıt ol", key="b_ind", type="primary", width="stretch"):
+                _go("reg_ind")
+        with c2.container(border=True):
+            st.markdown("### Kurumsal kullanım")
+            st.write("Otobüs işletmeleri ve taksiler: kampüs seferleri için rota planlama. "
+                     "Başvurular tarafımızca onaylanır.")
+            if st.button("Başvuru yap", key="b_org", type="primary", width="stretch"):
+                _go("reg_org")
+        st.write("")
+        if st.button("Kayıt olmadan demo ile devam et", width="stretch"):
+            st.session_state.auth = {"role": "demo", "name": "Demo kullanıcı", "status": "active"}
+            st.rerun()
+
+    elif scr == "reg_ind":
+        st.markdown("### Bireysel kayıt")
+        with st.form("f_ind"):
+            name = st.text_input("Ad soyad")
+            email = st.text_input("E-posta")
+            pw = st.text_input("Şifre", type="password")
+            ok = st.form_submit_button("Kayıt ol ve başla", type="primary")
+        if ok:
+            if not (name.strip() and "@" in email and len(pw) >= 6):
+                st.error("Ad, geçerli bir e-posta ve en az 6 karakterli şifre gerekli.")
+            else:
+                st.session_state.auth = {"role": "bireysel", "name": name.strip(), "status": "active"}
+                st.rerun()
+        if st.button("← Geri"):
+            _go("home")
+
+    elif scr == "reg_org":
+        st.markdown("### Kurumsal başvuru")
+        with st.form("f_org"):
+            org = st.text_input("Kurum adı")
+            org_type = st.selectbox("Kurum türü", list(ORG_TYPES))
+            name = st.text_input("Yetkili ad soyad")
+            email = st.text_input("Kurumsal e-posta")
+            pw = st.text_input("Şifre", type="password")
+            ok = st.form_submit_button("Başvuruyu gönder", type="primary")
+        if ok:
+            if not (org.strip() and name.strip() and "@" in email and len(pw) >= 6):
+                st.error("Tüm alanlar, geçerli bir e-posta ve en az 6 karakterli şifre gerekli.")
+            else:
+                st.session_state.auth = {"role": "kurumsal", "name": org.strip(),
+                                         "org_type": ORG_TYPES[org_type], "status": "pending"}
+                st.rerun()
+        if st.button("← Geri"):
+            _go("home")
+    st.caption("Demo sürüm: kayıt bilgileri hiçbir yerde saklanmaz, yalnızca bu oturumda kullanılır.")
+
+
+def _org_status(auth: dict) -> None:
+    st.markdown(f"## {auth['name']}")
+    if auth["status"] == "pending":
+        st.info("Başvurunuz alındı ve **onay bekliyor**. Onaylandığında kurumsal panel açılacak.", icon="⏳")
+        with st.expander("Yönetici onayı (yalnızca demo için)"):
+            st.caption("Gerçek sistemde bu adım platform ekibi tarafından yapılır.")
+            a, b = st.columns(2)
+            if a.button("Onayla", type="primary", width="stretch"):
+                auth["status"] = "active"
+                st.rerun()
+            if b.button("Reddet", width="stretch"):
+                auth["status"] = "rejected"
+                st.rerun()
+    else:
+        st.error("Kaydınız **onaylanmadı**. Bilgilerinizi kontrol edip yeniden başvurabilirsiniz.", icon="⛔")
+    if st.button("Başa dön"):
+        st.session_state.auth = None
+        _go("home")
+
+
+AUTH = st.session_state.auth
+if AUTH is None:
+    _landing()
+    st.stop()
+if AUTH["role"] == "kurumsal" and AUTH["status"] != "active":
+    _org_status(AUTH)
+    st.stop()
+
+st.sidebar.caption(f"{ROLE_TR[AUTH['role']]} · {AUTH['name']}")
+if st.sidebar.button("Çıkış", width="stretch"):
+    for k in ("auth", "results", "errors", "query"):
+        st.session_state.pop(k, None)
+    st.session_state.screen = "home"
+    st.rerun()
+
+# Rol bazında ulaşım seçenekleri: bireysel ve demo hepsini görür; kurumsalda işletme türüne göre
+if AUTH["role"] == "kurumsal":
+    if AUTH.get("org_type") == "taxi":
+        ROLE_MODES = {"Taksi (araç)": "car"}
+    else:
+        ROLE_MODES = {"Otobüs (toplu taşıma)": "transit"}
+else:
+    ROLE_MODES = MODES
 start_choice = st.sidebar.selectbox("Başlangıç noktası", [MAP_PICK] + list(PRESETS), index=1)
 st.session_state.setdefault("clicked", None)
 if start_choice == MAP_PICK:
@@ -106,7 +229,7 @@ default_dep = (now + timedelta(minutes=15 - now.minute % 15)).time().replace(sec
 dep_t = st.sidebar.time_input("Yola çıkış saati", value=default_dep, step=900)
 day_label = st.sidebar.radio("Gün", list(DAYS), index=0 if now.weekday() < 5 else (1 if now.weekday() == 5 else 2),
                              horizontal=True)
-mode_label = st.sidebar.radio("Ulaşım türü", list(MODES), horizontal=True)
+mode_label = st.sidebar.radio("Ulaşım türü", list(ROLE_MODES), horizontal=True)
 weather_label = st.sidebar.selectbox("Hava durumu", list(WEATHER))
 gate_label = st.sidebar.selectbox("Kampüs girişi", list(GATE_CHOICES))
 go = st.sidebar.button("Rotayı hesapla", type="primary", width="stretch", disabled=origin is None)
@@ -122,7 +245,7 @@ hour = dep_t.hour + dep_t.minute / 60
 day_type = DAYS[day_label]
 weather = WEATHER[weather_label]
 gate = GATE_CHOICES[gate_label]
-mode = MODES[mode_label]
+mode = ROLE_MODES[mode_label]
 
 # --------------------------------------------------------------------------- #
 # Hesaplama
