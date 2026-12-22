@@ -27,6 +27,7 @@ import core.planner as planner
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ARCHIVE_DIR = os.path.join(ROOT, "deploy_data", "gtfs")
+COMPACT_FULL_GRAPH = os.path.join(ROOT, "deploy_data", "izmir_full_drive.compact.json.gz")
 BUCA_GRAPH = os.path.join(ROOT, "data", "izmir_drive_graph.graphml")
 FEEDS = ("eshot", "izban", "metro", "tram")
 
@@ -64,7 +65,10 @@ def prepare() -> dict:
     if not os.path.isdir(planner.GTFS_ROOT):
         missing.append("python scripts/download_gtfs.py")
 
-    if os.path.exists(planner.ROAD_PATH):
+    if os.path.exists(COMPACT_FULL_GRAPH):
+        planner.ROAD_PATH = COMPACT_FULL_GRAPH
+        road = "full"
+    elif os.path.exists(planner.ROAD_PATH):
         road = "full" if planner.ROAD_PATH != BUCA_GRAPH else "buca"
     elif os.path.exists(BUCA_GRAPH):
         planner.ROAD_PATH = BUCA_GRAPH   # plan_route modül değişkenini çağrı anında okur

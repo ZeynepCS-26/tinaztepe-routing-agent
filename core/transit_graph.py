@@ -210,11 +210,15 @@ def build_transit_graph(bundle: dict, hour: int) -> nx.MultiDiGraph:
                         _add(g, n, m, mode="walk", walk_min=_walk_min(dist))
     g.graph["onboard_at"] = onboard_at
     g.graph["stops"] = stops
+    g.graph["hour"] = hour
+    g.graph["all_stop_coords"] = list(stop_info.values())
     return g
 
 
 def _nearest_stops(g: nx.MultiDiGraph, lat: float, lon: float, k: int, radius_m: float):
     stops = g.graph["stops"]
+    if not stops:
+        return []
     la = np.array([g.nodes[s]["lat"] for s in stops])
     lo = np.array([g.nodes[s]["lon"] for s in stops])
     dist = _haversine_m(lat, lon, la, lo)
@@ -239,7 +243,16 @@ def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
         r *= 2
         near = _nearest_stops(g, lat, lon, k, r)
     if not near:
-        raise ValueError("Yakında toplu taşıma durağı bulunamadı.")
+        all_coords = g.graph.get("all_stop_coords") or ()
+        if all_coords:
+            la_all = np.array([c[0] for c in all_coords])
+            lo_all = np.array([c[1] for c in all_coords])
+            if float(_haversine_m(lat, lon, la_all, lo_all).min()) <= 2000.0:
+                h = int(g.graph.get("hour", 0))
+                raise ValueError(
+                    f"Yakındaki duraklarda saat {h:02d}:00–{(h + 1) % 24:02d}:00 aralığında aktif toplu taşıma seferi bulunamadı."
+                )
+        raise ValueError("Seçilen noktanın yakınında toplu taşıma durağı bulunamadı.")
     for s, dist in near:
         w = _walk_min(dist)
         if goal:

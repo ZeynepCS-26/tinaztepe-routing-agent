@@ -39,18 +39,18 @@ WEATHER_FACTORS: Dict[str, Tuple[float, float]] = {
 }
 
 ROAD_CLASS_SCALE: Dict[str, float] = {
-    "trunk": 1.20,
+    "trunk": 1.22,
     "trunk_link": 1.20,
-    "primary": 1.18,
+    "primary": 1.22,
     "primary_link": 1.18,
-    "secondary": 1.10,
-    "secondary_link": 1.10,
-    "motorway": 1.05,
-    "motorway_link": 1.15,
-    "tertiary": 0.95,
-    "residential": 0.85,
-    "unclassified": 0.85,
-    "living_street": 0.85,
+    "secondary": 1.15,
+    "secondary_link": 1.12,
+    "motorway": 0.55,       # İzmir Çevreyolu: ışıksız, çok şeritli otoyol yoğunlukta çok daha akıcıdır
+    "motorway_link": 0.80,  # Çevreyolu katılım/ayrılma kolları
+    "tertiary": 1.05,
+    "residential": 1.00,
+    "unclassified": 0.98,
+    "living_street": 1.02,
 }
 
 # Buca içi lokal şantiye/kampüs yoğunluk bölgeleri (İZUM ana arter sensörlerini tamamlar)
@@ -166,14 +166,16 @@ class DelayMatrix:
             if hit is not None:
                 return clamp_traffic_multiplier(hit[0] * w_traffic)
 
-        # 2) İBB İZUM saatlik eğri + cadde bazlı İZUM kaza/yoğunluk ölçeği + yol sınıfı
+        # 2) İBB İZUM saatlik eğri + cadde bazlı İZUM kaza/yoğunluk ölçeği + yol sınıfı + şerit sayısı
         base = self.traffic[self._key(time_min)]
         hw = str(edge.get("highway", ""))
         road_scale = ROAD_CLASS_SCALE.get(hw, 1.0)
+        lanes = int(edge.get("lanes", 1) or 1)
+        lane_factor = 0.88 if lanes >= 3 else (0.95 if lanes == 2 else 1.0)
         art = _match_izum_artery(edge)
-        art_scale = art["traffic_scale"] if (art and base > 1.15) else 1.0
-        zone_scale = _hotspot_scale(edge) if base > 1.15 else 1.0
-        extra = (base - 1.0) * road_scale * art_scale * zone_scale * edge.get("traffic_scale", 1.0)
+        art_scale = art["traffic_scale"] if (art and base > 1.15 and hw != "motorway") else 1.0
+        zone_scale = _hotspot_scale(edge) if (base > 1.15 and hw != "motorway") else 1.0
+        extra = (base - 1.0) * road_scale * lane_factor * art_scale * zone_scale * edge.get("traffic_scale", 1.0)
         return clamp_traffic_multiplier((1.0 + extra) * w_traffic)
 
     def heavy_traffic_probability(self, time_min: float, edge: dict, mult: float) -> float:

@@ -20,7 +20,7 @@ from typing import Dict, List, Tuple
 import networkx as nx
 
 try:
-    from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, resolve_gates
+    from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, dist_m, resolve_gates
     from core.delay_model import DelayMatrix
     from core.graph_adapter import (corridor_subgraph, free_flow_minutes,
                                     load_drive_graph, nearest_node)
@@ -28,7 +28,7 @@ try:
     from core.transit_graph import (attach_campus_goal, attach_point,
                                     build_transit_graph, load_patterns)
 except ImportError:  # pragma: no cover
-    from campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, resolve_gates
+    from campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, dist_m, resolve_gates
     from delay_model import DelayMatrix
     from graph_adapter import (corridor_subgraph, free_flow_minutes,
                                load_drive_graph, nearest_node)
@@ -37,8 +37,11 @@ except ImportError:  # pragma: no cover
                                build_transit_graph, load_patterns)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROAD_PATH = os.path.join(ROOT, "data", "izmir_full_drive.graphml")
+_RAW_ROAD = os.path.join(ROOT, "data", "izmir_full_drive.graphml")
+_COMPACT_ROAD = os.path.join(ROOT, "deploy_data", "izmir_full_drive.compact.json.gz")
+ROAD_PATH = _COMPACT_ROAD if os.path.exists(_COMPACT_ROAD) else _RAW_ROAD
 GTFS_ROOT = os.path.join(ROOT, "data", "gtfs_izmir")
+MAX_ROAD_SNAP_KM = 2.0  # En yakın yola bu mesafeden uzaksa nokta kapsam dışıdır (deniz / dış ilçe)
 
 # Geriye dönük uyumluluk: kapılar core/campus.py içinde tanımlıdır
 TINAZTEPE_GATES: Dict[str, Tuple[str, float, float]] = {
@@ -184,15 +187,22 @@ def _summarize_transit_steps(g: nx.MultiDiGraph, nodes: list, actions: list,
 def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
                    weather: str, gate_key: str) -> RouteResult:
     gate = ACTIVE_GATES[gate_key]
-    if "road" not in _cache:
+    if "road" not in _cache or _cache.get("road_path") != ROAD_PATH:
         _cache["road"] = load_drive_graph(ROAD_PATH, skip_closed=True)
+        _cache["road_path"] = ROAD_PATH
     g = _cache["road"]
-    goal = nearest_node(g, gate.lat, gate.lon)
     origin = nearest_node(g, lat, lon)
+    snap_km = dist_m(lat, lon, g.nodes[origin]["y"], g.nodes[origin]["x"]) / 1000.0
+    if snap_km > MAX_ROAD_SNAP_KM:
+        raise ValueError(
+            f"Seçilen nokta yüklü kentsel İzmir yol ağı kapsamı dışında "
+            f"(en yakın yola {snap_km:.1f} km). Lütfen kentsel İzmir sınırları içinde bir konum seçin."
+        )
+    goal = nearest_node(g, gate.lat, gate.lon)
     base = free_flow_minutes(g, origin, goal)
     dijk_nodes = nx.shortest_path(g, origin, goal, weight="free_min")
 
-    sub = corridor_subgraph(g, origin, goal, slack=1.20 if base < 14 else 1.12, extra_min=1.5)
+    sub = corridor_subgraph(g, origin, goal, slack=1.16 if base < 14 else 1.08, extra_min=1.2)
     t_fn, d_fn, h_fn, src_label = _delay_fns(day_type, hour, weather)
     agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     start = TinaztepeMDPState(origin, hour * 60, "car")
@@ -202,10 +212,14 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
     nodes = [origin] + [a.target for a in actions]
     coords: List[Tuple[float, float]] = []
     dist_km = 0.0
+    motorway_km = 0.0
     for u, a in zip(nodes, actions):
+        ed = sub[u][a.target][a.edge_key]
         seg = _edge_coords_car(sub, u, a.target, a.edge_key)
         coords.extend(seg if not coords else seg[1:])
-        dist_km += sub[u][a.target][a.edge_key]["length_km"]
+        dist_km += ed["length_km"]
+        if ed.get("highway") in ("motorway", "motorway_link"):
+            motorway_km += ed["length_km"]
 
     base_coords: List[Tuple[float, float]] = []
     for u, v in zip(dijk_nodes, dijk_nodes[1:]):
@@ -219,10 +233,14 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
         f"Trafik veri kaynağı: {src_label}",
         f"Hedef kapı: {gate.label} (Batı Kapısı metro çalışması nedeniyle kapalı)",
         f"Toplam mesafe: {dist_km:.1f} km ({len(actions)} yol segmenti)",
+    ]
+    if motorway_km >= 0.5:
+        steps.append(f"İzmir Çevreyolu kullanımı: {motorway_km:.1f} km (ışıksız, çok şeritli otoyol)")
+    steps.extend([
         f"Trafiksiz (serbest akış) süre: {base:.1f} dk",
         f"Beklenen trafik gecikmesi: +{max(0.0, exp_min - base):.1f} dk ({day_type}, {int(hour):02d}:00, {weather})",
         f"Klasik Dijkstra rotası bu saatte: {base_exp:.1f} dk | MDP önerisi: {exp_min:.1f} dk",
-    ]
+    ])
     return RouteResult(
         mode="car", hour=hour, day_type=day_type, weather=weather,
         entry_gate=gate.label, gate_key=gate_key,

@@ -129,6 +129,23 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_gates("bati")
 
+    def test_compact_graph_roundtrip(self):
+        import tempfile
+        from core.graph_adapter import load_drive_graph, save_compact_graph
+        g = mock_graph()
+        for _, _, d in g.edges(data=True):
+            d.setdefault("signal_wait_min", 0.0)
+            d.setdefault("highway", "primary")
+            d.setdefault("lanes", 2)
+            d.setdefault("name", "Test Cd")
+            d.setdefault("geometry", "")
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "test.compact.json.gz")
+            save_compact_graph(g, p)
+            g2 = load_drive_graph(p)
+            self.assertEqual(set(g2.nodes), set(g.nodes))
+            self.assertGreaterEqual(g2.number_of_edges(), 2)
+
 
 class GtfsGateTests(unittest.TestCase):
     """Gerçek ESHOT GTFS verisi varsa: hangi hat hangi kapıya giriyor tutarlı mı?"""
