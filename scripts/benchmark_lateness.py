@@ -47,7 +47,8 @@ from core.graph_adapter import corridor_subgraph, load_drive_graph, nearest_node
 from core.mdp_agent import (TIME_BUCKET_MIN, RoutingMDPAgent, TinaztepeAction,  # noqa: E402
                             TinaztepeMDPState)
 from core.planner import GTFS_ROOT, ROAD_PATH, _delay_fns  # noqa: E402
-from core.transit_graph import attach_point, build_transit_graph, load_patterns  # noqa: E402
+from core.transit_graph import (attach_campus_goal, attach_point,  # noqa: E402
+                                build_transit_graph, load_patterns)
 
 # Başlangıç noktaları (ESHOT GTFS durak konumları)
 ORIGINS: List[Tuple[str, float, float]] = [
@@ -71,7 +72,7 @@ MAX_SNAP_M = 400.0  # Başlangıç noktası yol ağının dışında kalıyorsa 
 
 @dataclass
 class Problem:
-    """Tek bir kapıya giden, Value Iteration'ı çözülmüş MDP."""
+    """Tek bir kapıya giden, Value Iteration'ı çözülmüş MDP + Dijkstra taban çizgileri."""
     gate: str
     graph: nx.MultiDiGraph
     origin: object
@@ -80,6 +81,8 @@ class Problem:
     expected_min: float
     free_path: List
     free_min: float
+    exp_path: List
+    exp_static_min: float
 
 
 # --------------------------------------------------------------------------- #
@@ -125,13 +128,43 @@ def _cheapest_key(g: nx.MultiDiGraph, u, v) -> int:
     return min(g[u][v], key=lambda k: g[u][v][k].get("free_min", 1e9))
 
 
-def simulate_fixed(agent: RoutingMDPAgent, g: nx.MultiDiGraph, path: List, t0: float, sc: Scenario) -> float:
-    """Önceden sabitlenmiş rotayı (klasik Dijkstra) senaryoda sürer."""
+def _edge_expected_cost(agent: RoutingMDPAgent, u, v, k: int, ed: dict,
+                        t_min: float, mode: str) -> float:
+    a = TinaztepeAction(agent._action_type_for(ed), v, k)
+    outs = agent.get_transition_states_and_probs(TinaztepeMDPState(u, t_min, mode), a)
+    return sum(p * c for _, p, c in outs)
+
+
+def _expected_cost_dijkstra(agent: RoutingMDPAgent, g: nx.MultiDiGraph,
+                            origin, goal, t0: float, mode: str) -> Tuple[float, List]:
+    """Kalkış saatindeki (t0) beklenen kenar maliyetleriyle statik en kısa yol."""
+    allowed = {"drive"} if mode == "car" else {"walk", "transit", "transfer"}
+
+    def _w(u, v, edge_dict):
+        best = float("inf")
+        for k, ed in edge_dict.items():
+            if ed.get("mode", "drive") not in allowed:
+                continue
+            c = _edge_expected_cost(agent, u, v, k, ed, t0, mode)
+            if c < best:
+                best = c
+        return best
+
+    return nx.single_source_dijkstra(g, origin, goal, weight=_w)
+
+
+def simulate_fixed(agent: RoutingMDPAgent, g: nx.MultiDiGraph, path: List, t0: float,
+                   sc: Scenario, use_exp_key: bool = False) -> float:
+    """Önceden sabitlenmiş rotayı (klasik veya beklenen maliyetli Dijkstra) senaryoda sürer."""
     t = t0
+    mode = agent_mode(agent)
     for u, v in zip(path, path[1:]):
-        k = _cheapest_key(g, u, v)
+        if use_exp_key:
+            k = min(g[u][v], key=lambda kk: _edge_expected_cost(agent, u, v, kk, g[u][v][kk], t0, mode))
+        else:
+            k = _cheapest_key(g, u, v)
         a = TinaztepeAction(agent._action_type_for(g[u][v][k]), v, k)
-        t += _step(agent, TinaztepeMDPState(u, t, agent_mode(agent)), a, sc)
+        t += _step(agent, TinaztepeMDPState(u, t, mode), a, sc)
     return t - t0
 
 
@@ -186,7 +219,7 @@ def build_car(lat, lon, hour, day_type, weather, gate_key) -> Optional[Problem]:
         base, free_path = nx.single_source_dijkstra(g, origin, goal, weight="free_min")
     except nx.NetworkXNoPath:
         return None
-    sub = corridor_subgraph(g, origin, goal, slack=1.20 if base < 14 else 1.12, extra_min=1.5)
+    sub = corridor_subgraph(g, origin, goal, slack=1.22 if base < 14 else 1.15, extra_min=2.0)
     t_fn, d_fn, h_fn, _ = _delay_fns(day_type, hour, weather)
     agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     agent._bench_mode = "car"
@@ -196,7 +229,8 @@ def build_car(lat, lon, hour, day_type, weather, gate_key) -> Optional[Problem]:
     # Dijkstra rotası koridorun tamamen içinde olmayabilir: sabit rota tam graf üzerinde sürülür
     full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     full_agent._bench_mode = "car"
-    p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base)
+    exp_static, exp_path = _expected_cost_dijkstra(full_agent, g, origin, goal, hour * 60, "car")
+    p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base, exp_path, exp_static)
     p.full_graph, p.full_agent = g, full_agent
     return p
 
@@ -208,8 +242,10 @@ def build_transit(lat, lon, hour, day_type, weather, gate_key) -> Optional[Probl
     gate = ACTIVE_GATES[gate_key]
     g = build_transit_graph(_patterns[gtfs_day], int(hour))
     origin = attach_point(g, lat, lon, goal=False)
-    goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
-                        radius_m=gate.attach_radius_m, strict=True, name=gate.label)
+    goal = attach_campus_goal(g, gate.campus_stops, name=gate.arrival_label or gate.label)
+    if goal is None:
+        goal = attach_point(g, gate.lat, gate.lon, goal=True,
+                            radius_m=gate.attach_radius_m, strict=True, name=gate.label)
     try:
         base, free_path = nx.single_source_dijkstra(g, origin, goal, weight="free_min")
     except nx.NetworkXNoPath:
@@ -223,7 +259,8 @@ def build_transit(lat, lon, hour, day_type, weather, gate_key) -> Optional[Probl
     exp = agent.compute_value(start)[0]
     full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     full_agent._bench_mode = "transit"
-    p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base)
+    exp_static, exp_path = _expected_cost_dijkstra(full_agent, g, origin, goal, hour * 60, "transit")
+    p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base, exp_path, exp_static)
     p.full_graph, p.full_agent = g, full_agent
     return p
 
@@ -261,34 +298,43 @@ def main() -> None:
                 skipped.append(f"{name} {hour:g}")
                 continue
             mdp = min(probs, key=lambda p: p.expected_min)      # ajan: beklenen süresi en küçük kapı
+            exp_d = min(probs, key=lambda p: p.exp_static_min)  # beklenen maliyetli Dijkstra (statik)
             dij = min(probs, key=lambda p: p.free_min)          # klasik: trafiksiz en yakın kapı
 
             t0 = hour * 60
-            mdp_t, dij_t, fallbacks = [], [], 0
+            mdp_t, exp_t, dij_t, fallbacks = [], [], [], 0
             for i in range(args.samples):
                 sc = Scenario(args.seed * 1_000_003 + i, args.corr)
                 dij_t.append(simulate_fixed(dij.full_agent, dij.full_graph, dij.free_path, t0, sc))
+                exp_t.append(simulate_fixed(exp_d.full_agent, exp_d.full_graph, exp_d.exp_path, t0, sc, use_exp_key=True))
                 m, fb = simulate_policy(mdp, t0, sc)
                 mdp_t.append(m)
                 fallbacks += fb
             dij_mean = sum(dij_t) / len(dij_t)
+            exp_mean = sum(exp_t) / len(exp_t)
             dij_p90 = sorted(dij_t)[int(0.9 * (len(dij_t) - 1))]
+            exp_p90 = sorted(exp_t)[int(0.9 * (len(exp_t) - 1))]
             mdp_p90 = sorted(mdp_t)[int(0.9 * (len(mdp_t) - 1))]
-            row = dict(origin=name, hour=hour, mdp_gate=mdp.gate, dij_gate=dij.gate,
-                       mdp_mean=sum(mdp_t) / len(mdp_t), dij_mean=dij_mean,
-                       mdp_p90=mdp_p90, dij_p90=dij_p90, fallbacks=fallbacks)
+            row = dict(origin=name, hour=hour, mdp_gate=mdp.gate, exp_gate=exp_d.gate, dij_gate=dij.gate,
+                       mdp_mean=sum(mdp_t) / len(mdp_t), exp_mean=exp_mean, dij_mean=dij_mean,
+                       mdp_p90=mdp_p90, exp_p90=exp_p90, dij_p90=dij_p90, fallbacks=fallbacks)
             for s in args.slack:
                 budget = s * dij_mean
                 row[f"mdp_late_{s:g}"] = sum(x > budget for x in mdp_t) / len(mdp_t)
+                row[f"exp_late_{s:g}"] = sum(x > budget for x in exp_t) / len(exp_t)
                 row[f"dij_late_{s:g}"] = sum(x > budget for x in dij_t) / len(dij_t)
                 row[f"mdp_latemin_{s:g}"] = sum(max(0.0, x - budget) for x in mdp_t) / len(mdp_t)
+                row[f"exp_latemin_{s:g}"] = sum(max(0.0, x - budget) for x in exp_t) / len(exp_t)
                 row[f"dij_latemin_{s:g}"] = sum(max(0.0, x - budget) for x in dij_t) / len(dij_t)
             rows.append(row)
             print(f"{name:17s} {int(hour):02d}:{int(round(hour % 1 * 60)):02d}  "
-                  f"MDP {row['mdp_mean']:5.1f} (P90 {mdp_p90:5.1f}) [{mdp.gate:5s}]  "
-                  f"Dijkstra {dij_mean:5.1f} (P90 {dij_p90:5.1f}) [{dij.gate:5s}]  "
-                  f"geç kalma (slack {args.slack[-1]:g}): "
-                  f"{_fmt_pct(row[f'mdp_late_{args.slack[-1]:g}'])} / {_fmt_pct(row[f'dij_late_{args.slack[-1]:g}'])}",
+                  f"MDP {row['mdp_mean']:5.1f} [{mdp.gate:5s}]  "
+                  f"ExpDij {exp_mean:5.1f} [{exp_d.gate:5s}]  "
+                  f"Klasik {dij_mean:5.1f} [{dij.gate:5s}]  "
+                  f"geç (x{args.slack[-1]:g}): "
+                  f"{_fmt_pct(row[f'mdp_late_{args.slack[-1]:g}'])} / "
+                  f"{_fmt_pct(row[f'exp_late_{args.slack[-1]:g}'])} / "
+                  f"{_fmt_pct(row[f'dij_late_{args.slack[-1]:g}'])}",
                   flush=True)
 
     if not rows:
@@ -298,20 +344,25 @@ def main() -> None:
     print(f"\n=== Özet: {args.mode}, {args.day}, {args.weather}, korelasyon {args.corr:g}, {len(rows)} yolculuk x {args.samples} senaryo "
           f"({time.time() - t_start:.0f} sn) ===")
     print(f"Ortalama süre  MDP {sum(r['mdp_mean'] for r in rows) / len(rows):.1f} dk | "
-          f"Dijkstra {sum(r['dij_mean'] for r in rows) / len(rows):.1f} dk | "
-          f"P90 MDP {sum(r['mdp_p90'] for r in rows) / len(rows):.1f} / "
-          f"Dijkstra {sum(r['dij_p90'] for r in rows) / len(rows):.1f} dk")
-    print(f"{'Bütçe':>14s} | {'Geç kalma MDP':>13s} {'Dijkstra':>9s} {'İyileşme':>9s} | "
-          f"{'Ort. gecikme MDP':>16s} {'Dijkstra':>9s} {'İyileşme':>9s}")
+          f"Exp-Dijkstra {sum(r['exp_mean'] for r in rows) / len(rows):.1f} dk | "
+          f"Klasik Dijkstra {sum(r['dij_mean'] for r in rows) / len(rows):.1f} dk | "
+          f"P90 {sum(r['mdp_p90'] for r in rows) / len(rows):.1f} / "
+          f"{sum(r['exp_p90'] for r in rows) / len(rows):.1f} / "
+          f"{sum(r['dij_p90'] for r in rows) / len(rows):.1f} dk")
+    print(f"{'Bütçe':>14s} | {'Geç MDP':>8s} {'ExpDij':>8s} {'Klasik':>8s} {'İyil.':>7s} | "
+          f"{'Gecikme MDP':>11s} {'ExpDij':>8s} {'Klasik':>8s} {'İyil.':>7s}")
     for s in args.slack:
         ml = sum(r[f"mdp_late_{s:g}"] for r in rows) / len(rows)
+        el = sum(r[f"exp_late_{s:g}"] for r in rows) / len(rows)
         dl = sum(r[f"dij_late_{s:g}"] for r in rows) / len(rows)
         mm = sum(r[f"mdp_latemin_{s:g}"] for r in rows) / len(rows)
+        em = sum(r[f"exp_latemin_{s:g}"] for r in rows) / len(rows)
         dm = sum(r[f"dij_latemin_{s:g}"] for r in rows) / len(rows)
         imp_l = (dl - ml) / dl if dl > 0 else 0.0
         imp_m = (dm - mm) / dm if dm > 0 else 0.0
-        print(f"{'x' + format(s, 'g') + ' Dijkstra':>14s} | {_fmt_pct(ml):>13s} {_fmt_pct(dl):>9s} "
-              f"{_fmt_pct(imp_l):>9s} | {mm:13.2f} dk {dm:6.2f} dk {_fmt_pct(imp_m):>9s}")
+        print(f"{'x' + format(s, 'g') + ' Dijkstra':>14s} | {_fmt_pct(ml):>8s} {_fmt_pct(el):>8s} "
+              f"{_fmt_pct(dl):>8s} {_fmt_pct(imp_l):>7s} | {mm:8.2f} dk {em:5.2f} dk "
+              f"{dm:5.2f} dk {_fmt_pct(imp_m):>7s}")
     fb = sum(r["fallbacks"] for r in rows)
     if fb:
         print(f"Not: {fb} senaryoda politika döngüye girdi; kalan yol trafiksiz en kısa yolla tamamlandı.")

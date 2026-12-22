@@ -259,7 +259,7 @@ st.sidebar.caption(
     "Kampüse yalnızca iki açık kapıdan girilir: **Hukuk Fakültesi Kapısı** ve **Üst/Doğu Kapısı**. "
     "Batı Kapısı Buca Metrosu inşaatı nedeniyle kapalıdır."
 )
-st.sidebar.caption("Veri: OpenStreetMap yol ağı · ESHOT, İZBAN, Metro, Tramvay GTFS · İBB İZUM trafik ölçümleri")
+st.sidebar.caption("Veri: OpenStreetMap yol ağı · ESHOT, İZBAN, Metro, Tramvay GTFS · İZBB İZUM açık verileri")
 
 hour = dep_t.hour + dep_t.minute / 60
 day_type = DAYS[day_label]
@@ -381,7 +381,7 @@ with st.container():
             notice("Soldan başlangıç noktasını, saati ve ulaşım türünü seç; <b>Rotayı hesapla</b>'ya bas.")
             st.markdown(
                 "**Nasıl çalışır?**\n"
-                "1. **Veri:** OSM yol ağı, ESHOT/İZBAN/Metro/Tramvay tarifeleri, İBB İZUM trafik ölçümleri.\n"
+                "1. **Veri:** OSM yol ağı, ESHOT/İZBAN/Metro/Tramvay tarifeleri, İzmir Büyükşehir Belediyesi (İZUM) açık verileri.\n"
                 "2. **Belirsizlik:** her yol parçası/sefer için gün ve saate göre hafif/ağır trafik, "
                 "zamanında/rötarlı olasılıkları.\n"
                 "3. **Karar:** MDP, geriye doğru Value Iteration ile her durumda beklenen süreyi en aza "
@@ -400,7 +400,7 @@ with st.container():
                 "Kapı": GATE_SHORT.get(r["gate_key"], r["gate_key"]),
                 "MDP (dk)": round(r["expected_min"], 1),
                 "Dijkstra (dk)": round(r["baseline_expected_min"], 1),
-                "İyileşme": f"%{r['improvement_pct']:.1f}",
+                "İyileşme": f"%{r['improvement_pct']:+.1f}",
             } for m, r in results.items()]), hide_index=True, width="stretch")
 
         cols = st.columns(len(results), gap="medium")
@@ -421,7 +421,7 @@ with st.container():
                         st.caption("Ajanın fark yarattığı yolculuklar: Kemer Aktarma Merkezi (08:00, 17:30), "
                                    "Karşıyaka (08:00, 17:30), Buca Belediye Sarayı (17:30), hafta içi.")
                 else:
-                    st.markdown(f"**İyileşme:** %{r['improvement_pct']:.1f} "
+                    st.markdown(f"**İyileşme:** %{r['improvement_pct']:+.1f} "
                                 f"(MDP {r['expected_min']:.1f} dk, Dijkstra {r['baseline_expected_min']:.1f} dk)")
                 extra = f"Mesafe {r['distance_km']:.1f} km · " if r["distance_km"] else ""
                 st.caption(f"{extra}Trafiksiz süre {r['free_flow_min']:.1f} dk · "

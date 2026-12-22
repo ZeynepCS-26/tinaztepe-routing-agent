@@ -46,7 +46,12 @@ TOMTOM_PROBES: Tuple[Tuple[str, float, float], ...] = (
 )
 
 _CELL_DEG = 0.003  # ~300 m mekansal ızgara hücresi
+LIVE_MAX_AGE_MIN = 30.0  # Bu süreden eski snapshot "canlı" değil, "tarihsel" kabul edilir
 _MEM_CACHE: Dict[Tuple[str, int], Tuple[Optional["TrafficOverlay"], str]] = {}
+DEFAULT_EMPIRICAL_LABEL = (
+    "Tarihsel Profil: TomTom 2025 İzmir Saatlik Trafik (hafta içi 06–20) + "
+    "İZBB İZUM Kalibrasyonu (canlı trafik değildir)"
+)
 
 
 def _load_dotenv() -> Dict[str, str]:
@@ -79,10 +84,13 @@ def get_api_key(name: str) -> str:
 class TrafficOverlay:
     """Sokak bazlı hız/sıkışıklık noktalarını O(1) ızgara aramasıyla OSM kenarlarına eşler."""
 
-    def __init__(self, points: List[Tuple[float, float, float, float]], provider: str = "HERE") -> None:
+    def __init__(self, points: List[Tuple[float, float, float, float]], provider: str = "HERE",
+                 captured_at: str = "", tier: str = "live") -> None:
         # her kayıt: (lat, lon, traffic_multiplier, heavy_prob)
         self.points = points
         self.provider = provider
+        self.captured_at = captured_at
+        self.tier = tier  # "live" | "historical"
         self._grid: Dict[Tuple[int, int], List[Tuple[float, float, float, float]]] = defaultdict(list)
         for pt in points:
             cx = int(pt[0] / _CELL_DEG)
@@ -206,7 +214,20 @@ def save_snapshot(points: List[Tuple[float, float, float, float]],
     return path
 
 
-def load_snapshot(day_type: str, hour: int) -> Optional[TrafficOverlay]:
+def _snapshot_age_minutes(captured_at: str, now: Optional[datetime] = None) -> Optional[float]:
+    if not captured_at:
+        return None
+    try:
+        ts = datetime.fromisoformat(captured_at)
+        ref = now or datetime.now()
+        return max(0.0, (ref - ts).total_seconds() / 60.0)
+    except ValueError:
+        return None
+
+
+def load_snapshot(day_type: str, hour: int,
+                  max_age_min: float = LIVE_MAX_AGE_MIN) -> Optional[TrafficOverlay]:
+    """Kayıtlı snapshot'ı yükler ve yaşına göre 'live' (<=30 dk) veya 'historical' olarak etiketler."""
     path = snapshot_path(day_type, hour)
     if not os.path.exists(path):
         return None
@@ -216,7 +237,17 @@ def load_snapshot(day_type: str, hour: int) -> Optional[TrafficOverlay]:
         pts = [tuple(p) for p in data.get("points", ())]
         if not pts:
             return None
-        return TrafficOverlay(pts, provider=f"{data.get('provider', 'Live')} Snapshot ({data.get('captured_at', '')[:10]})")
+        captured = str(data.get("captured_at", ""))
+        raw_prov = str(data.get("provider", "API"))
+        age = _snapshot_age_minutes(captured)
+        if age is not None and age <= max_age_min:
+            tier = "live"
+            label = f"Canlı Trafik ({raw_prov}, {int(round(age))} dk önce)"
+        else:
+            tier = "historical"
+            stamp = captured[:16].replace("T", " ") if captured else "tarih bilinmiyor"
+            label = f"Tarihsel Snapshot ({raw_prov}, {stamp})"
+        return TrafficOverlay(pts, provider=label, captured_at=captured, tier=tier)
     except (OSError, ValueError, TypeError):
         return None
 
@@ -227,14 +258,16 @@ def capture_live_snapshot(day_type: Optional[str] = None,
     now = datetime.now()
     eff_day = day_type or ("weekend" if now.weekday() >= 5 else "weekday")
     eff_hour = int(now.hour if hour is None else hour) % 24
+    ts_str = now.isoformat(timespec="seconds")
 
     here_key = get_api_key("HERE_API_KEY")
     if here_key:
         pts = fetch_here_flow(here_key)
         if pts:
             save_snapshot(pts, eff_day, eff_hour, "HERE Traffic v7")
-            ov = TrafficOverlay(pts, provider="HERE Traffic v7 Canlı")
-            _MEM_CACHE[(eff_day, eff_hour)] = (ov, ov.provider)
+            ov = TrafficOverlay(pts, provider="Canlı Trafik (HERE Traffic v7, 0 dk önce)",
+                                captured_at=ts_str, tier="live")
+            _MEM_CACHE[(eff_day, eff_hour)] = (ov, f"{ov.provider} + İZBB İZUM")
             return ov, ov.provider
 
     tt_key = get_api_key("TOMTOM_API_KEY")
@@ -242,8 +275,9 @@ def capture_live_snapshot(day_type: Optional[str] = None,
         pts = fetch_tomtom_flow(tt_key)
         if pts:
             save_snapshot(pts, eff_day, eff_hour, "TomTom Flow")
-            ov = TrafficOverlay(pts, provider="TomTom Flow Canlı")
-            _MEM_CACHE[(eff_day, eff_hour)] = (ov, ov.provider)
+            ov = TrafficOverlay(pts, provider="Canlı Trafik (TomTom Flow, 0 dk önce)",
+                                captured_at=ts_str, tier="live")
+            _MEM_CACHE[(eff_day, eff_hour)] = (ov, f"{ov.provider} + İZBB İZUM")
             return ov, ov.provider
 
     return None, "API anahtarı tanımlı değil"
@@ -251,21 +285,27 @@ def capture_live_snapshot(day_type: Optional[str] = None,
 
 def get_traffic_overlay(day_type: str, hour: int,
                         allow_live_fetch: bool = True) -> Tuple[Optional[TrafficOverlay], str]:
-    """Sorgulanan gün ve saat için varsa canlı veya kayıtlı sokak bazlı trafik katmanını döndürür."""
+    """Sorgulanan gün ve saat için taze canlı veri, tarihsel snapshot veya İZUM profilini döndürür."""
     norm_day = "weekday" if day_type == "weekday" else "weekend"
     h = int(hour) % 24
     cache_key = (norm_day, h)
     if cache_key in _MEM_CACHE:
-        return _MEM_CACHE[cache_key]
+        cached_ov, cached_lbl = _MEM_CACHE[cache_key]
+        # Canlı önbellek bayatladıysa yeniden kontrol et
+        if cached_ov is None or cached_ov.tier != "live":
+            return cached_ov, cached_lbl
+        age = _snapshot_age_minutes(cached_ov.captured_at)
+        if age is not None and age <= LIVE_MAX_AGE_MIN:
+            return cached_ov, cached_lbl
 
-    # 1) Kayıtlı snapshot varsa yükle
+    # 1) Kayıtlı snapshot varsa yükle (yaşı <= 30 dk ise 'live', eskiyse 'historical')
     snap = load_snapshot(norm_day, h)
-    if snap is not None:
-        res = (snap, f"{snap.provider} + İBB İZUM")
+    if snap is not None and snap.tier == "live":
+        res = (snap, f"{snap.provider} + İZBB İZUM")
         _MEM_CACHE[cache_key] = res
         return res
 
-    # 2) API anahtarı varsa ve sorgulanan saat şu anki saate eşitse otomatik canlı çek
+    # 2) API anahtarı varsa ve sorgulanan saat şu anki saate eşitse taze canlı veri çek
     if allow_live_fetch and (get_api_key("HERE_API_KEY") or get_api_key("TOMTOM_API_KEY")):
         now = datetime.now()
         now_day = "weekend" if now.weekday() >= 5 else "weekday"
@@ -273,12 +313,18 @@ def get_traffic_overlay(day_type: str, hour: int,
             try:
                 ov, label = capture_live_snapshot(norm_day, h)
                 if ov is not None:
-                    res = (ov, f"{label} + İBB İZUM")
+                    res = (ov, f"{label} + İZBB İZUM")
                     _MEM_CACHE[cache_key] = res
                     return res
             except Exception:
                 pass
 
-    res = (None, "İBB İZUM Resmi Açık Veri Kalibrasyonu (72.967 ölçüm)")
+    # 3) Eski snapshot varsa açıkça "Tarihsel Snapshot" etiketiyle kullan (canlı gibi gösterme!)
+    if snap is not None:
+        res = (snap, f"{snap.provider} + İZBB İZUM")
+        _MEM_CACHE[cache_key] = res
+        return res
+
+    res = (None, DEFAULT_EMPIRICAL_LABEL)
     _MEM_CACHE[cache_key] = res
     return res

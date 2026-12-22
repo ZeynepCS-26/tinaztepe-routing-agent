@@ -197,7 +197,7 @@ def corridor_subgraph(g: nx.MultiDiGraph, origin: Hashable, goal: Hashable,
     d_to = nx.single_source_dijkstra_path_length(g.reverse(copy=False), goal, weight="free_min")
     base = d_from[goal]
     limit = slack * base + extra_min
-    hw_limit = 1.85 * base + 8.0
+    hw_limit = 2.0 * base + 10.0
     fast_nodes = g.graph.get("fast_nodes")
     if fast_nodes is None:
         fast_nodes = {

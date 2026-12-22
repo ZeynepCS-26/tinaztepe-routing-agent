@@ -1,16 +1,16 @@
-"""Hibrit İzmir Trafik ve Olasılıksal Gecikme Modeli (İBB İZUM + Canlı HERE/TomTom).
+"""Hibrit İzmir Trafik ve Olasılıksal Gecikme Modeli (İZBB İZUM + Canlı HERE/TomTom).
 
 Veri Katmanları (öncelik sırasıyla):
-  1. Canlı / Snapshot Sokak Trafiği (`core/live_traffic.py` - HERE v7 / TomTom Flow):
-     Kenarın koordinatında canlı hız veya o saate ait kayıtlı sokak snapshot'ı varsa doğrudan
-     gerçek hız düşümü (`freeFlow / speed`) ve `jamFactor` kullanılır.
-  2. İBB İZUM Resmi Açık Veri Kalibrasyonu (`data/izum_calibrated_profile.json`):
-     72.967 resmi İBB İZUM kaydından (Ana Arter Hız/Süre, Araç Sayım ve 25.480 Kaza/Arıza kaydı)
-     çıkarılan 24 saatlik hafta içi/sonu yoğunluk eğrileri ve 39 İzmir ana arterinin gerçek
-     kaza/sıkışıklık risk katsayıları kullanılır.
-  3. Buca Metrosu (M2) Şantiye & Yol Sınıfı Katmanı:
-     İZUM ana arter kameraları dışındaki Buca içi şantiye bölgelerini ve ana arter / ara sokak
-     farkını tamamlar.
+  1. Canlı Trafik (<=30 dk) / Tarihsel Snapshot (`core/live_traffic.py` - HERE v7 / TomTom Flow):
+     Kenarın koordinatında taze canlı hız veya kayıtlı snapshot varsa doğrudan `freeFlow / speed`
+     ve `jamFactor` kullanılır; 30 dakikadan eski snapshot'lar açıkça "Tarihsel" olarak etiketlenir.
+  2. İzmir Büyükşehir Belediyesi (İZUM) Kalibrasyonu (`data/izum_calibrated_profile.json`):
+     * Trafik hız çarpanı (`traffic_multiplier`): YALNIZCA ölçülen hız/süre (19.003) ve kamera
+       araç sayımı (28.484) verilerinden türetilir (kaza sayısı hız proxy'si olarak kullanılmaz).
+     * Ağır sıkışıklık / olay riski (`heavy_traffic_probability`): 25.480 kaza ve arıza kaydından
+       çıkarılan saatlik ve 39 ana cadde bazlı olay olasılığını kullanır.
+  3. Yol Sınıfı, Şerit Sayısı ve Buca Metrosu (M2) Şantiye Katmanı:
+     Işıksız çok şeritli İzmir Çevreyolu (`motorway`) ile ışıklı şehir içi arterleri ayırır.
 """
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ from typing import Callable, Dict, Optional, Tuple
 try:
     from core.cost_functions import clamp_traffic_multiplier
     from core.graph_adapter import normalize_road_key
-    from core.live_traffic import TrafficOverlay, get_traffic_overlay
+    from core.live_traffic import DEFAULT_EMPIRICAL_LABEL, TrafficOverlay, get_traffic_overlay
 except ImportError:  # pragma: no cover
     from cost_functions import clamp_traffic_multiplier
     from graph_adapter import normalize_road_key
-    from live_traffic import TrafficOverlay, get_traffic_overlay
+    from live_traffic import DEFAULT_EMPIRICAL_LABEL, TrafficOverlay, get_traffic_overlay
 
 WEEKDAY, WEEKEND = "weekday", "weekend"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,33 +34,34 @@ IZUM_PROFILE_PATH = os.path.join(ROOT, "data", "izum_calibrated_profile.json")
 
 WEATHER_FACTORS: Dict[str, Tuple[float, float]] = {
     "clear": (1.00, 1.00),
-    "rain": (1.25, 1.40),
-    "storm": (1.40, 1.70),
+    "rain": (1.22, 1.35),
+    "storm": (1.35, 1.65),
 }
 
+# Varsayımsal yol sınıfı duyarlılığı (otoyol vs ışıklı şehir içi arterler)
 ROAD_CLASS_SCALE: Dict[str, float] = {
-    "trunk": 1.22,
-    "trunk_link": 1.20,
-    "primary": 1.22,
-    "primary_link": 1.18,
-    "secondary": 1.15,
-    "secondary_link": 1.12,
-    "motorway": 0.55,       # İzmir Çevreyolu: ışıksız, çok şeritli otoyol yoğunlukta çok daha akıcıdır
-    "motorway_link": 0.80,  # Çevreyolu katılım/ayrılma kolları
-    "tertiary": 1.05,
+    "trunk": 1.20,
+    "trunk_link": 1.18,
+    "primary": 1.20,
+    "primary_link": 1.16,
+    "secondary": 1.12,
+    "secondary_link": 1.10,
+    "motorway": 0.55,       # İzmir Çevreyolu: ışıksız, çok şeritli otoyol
+    "motorway_link": 0.78,
+    "tertiary": 1.02,
     "residential": 1.00,
     "unclassified": 0.98,
     "living_street": 1.02,
 }
 
-# Buca içi lokal şantiye/kampüs yoğunluk bölgeleri (İZUM ana arter sensörlerini tamamlar)
+# Buca içi lokal şantiye/kampüs yoğunluk bölgeleri (varsayımsal bölgesel katsayı)
 IZMIR_HOTSPOTS = (
-    (38.31, 38.36, 27.12, 27.17, 1.18),      # Gaziemir - Akçay Cd. / Sarnıç bağlantısı
-    (38.380, 38.396, 27.145, 27.175, 1.25),  # Şirinyer - Dokuz Çeşmeler - Hasanağa (Buca Metro şantiyesi)
-    (38.368, 38.376, 27.185, 27.200, 1.22),  # Doğuş Cd. / Hukuk kapısı çevresi
-    (38.366, 38.371, 27.200, 27.216, 1.18),  # Üst kapı (Kampüs Çıkış) çevresi
-    (38.40, 38.43, 27.12, 27.16, 1.15),      # Konak - Yeşildere / Varyant
-    (38.44, 38.48, 27.13, 27.20, 1.15),      # Altınyol - Bayraklı / Bornova bağlantısı
+    (38.31, 38.36, 27.12, 27.17, 1.15),      # Gaziemir - Akçay Cd. / Sarnıç bağlantısı
+    (38.380, 38.396, 27.145, 27.175, 1.22),  # Şirinyer - Dokuz Çeşmeler - Hasanağa (Buca Metro şantiyesi)
+    (38.368, 38.376, 27.185, 27.200, 1.20),  # Doğuş Cd. / Hukuk kapısı çevresi
+    (38.366, 38.371, 27.200, 27.216, 1.15),  # Üst kapı (Kampüs Çıkış) çevresi
+    (38.40, 38.43, 27.12, 27.16, 1.14),      # Konak - Yeşildere / Varyant
+    (38.44, 38.48, 27.13, 27.20, 1.14),      # Altınyol - Bayraklı / Bornova bağlantısı
 )
 
 
@@ -75,11 +76,11 @@ def _load_izum_profile() -> dict:
 
 
 _IZUM = _load_izum_profile()
-_IZUM_ARTERIES: Dict[str, dict] = _IZUM.get("artery_risk", {})
+_IZUM_INCIDENT_ARTERIES: Dict[str, dict] = _IZUM.get("artery_incident_risk", _IZUM.get("artery_risk", {}))
 
 
 def _default_traffic() -> Dict[Tuple[str, int], float]:
-    """İZUM profili varsa gerçek 24 saatlik eğriyi, yoksa yedek tabloyu döndürür."""
+    """İZUM hız + araç sayımı kalibrasyonundan 24 saatlik trafik çarpanı."""
     table: Dict[Tuple[str, int], float] = {}
     ht = _IZUM.get("hourly_traffic")
     if ht and "weekday" in ht and "weekend" in ht:
@@ -89,15 +90,27 @@ def _default_traffic() -> Dict[Tuple[str, int], float]:
         return table
 
     for h in range(24):
-        wd = 2.1 if h in (8, 17, 18) else (1.8 if h in (7, 9, 16, 19) else (1.35 if 10 <= h <= 15 else 1.0))
-        we = 1.4 if 12 <= h <= 18 else 1.0
+        wd = 1.75 if h in (8, 17, 18) else (1.55 if h in (7, 9, 16, 19) else (1.30 if 10 <= h <= 15 else 1.0))
+        we = 1.35 if 12 <= h <= 18 else 1.0
         table[(WEEKDAY, h)] = wd
         table[(WEEKEND, h)] = we
     return table
 
 
+def _default_incident_prob() -> Dict[Tuple[str, int], float]:
+    """İZUM kaza/arıza kayıtlarından 24 saatlik olay kaynaklı gecikme olasılığı."""
+    table: Dict[Tuple[str, int], float] = {}
+    hi = _IZUM.get("hourly_incident_prob")
+    if hi and "weekday" in hi and "weekend" in hi:
+        for h in range(24):
+            table[(WEEKDAY, h)] = float(hi["weekday"].get(str(h), 0.05))
+            table[(WEEKEND, h)] = float(hi["weekend"].get(str(h), 0.04))
+        return table
+    return {k: round(0.03 + (m - 1.0) * 0.22, 3) for k, m in _default_traffic().items()}
+
+
 def _default_delay_prob() -> Dict[Tuple[str, int], float]:
-    """İZUM profili varsa gerçek saatlik gecikme olasılığını döndürür."""
+    """Toplu taşıma sefer rötar olasılığı (hacim + olay riski)."""
     hd = _IZUM.get("hourly_transit_delay_prob")
     if hd and "weekday" in hd and "weekend" in hd:
         table: Dict[Tuple[str, int], float] = {}
@@ -118,18 +131,18 @@ def _hotspot_scale(edge: dict) -> float:
     return 1.0
 
 
-def _match_izum_artery(edge: dict) -> Optional[dict]:
-    """Kenarın cadde adını İZUM'un 39 ana arter kaza/yoğunluk profiliyle eşleştirir."""
-    if not _IZUM_ARTERIES:
+def _match_izum_incident_artery(edge: dict) -> Optional[dict]:
+    """Kenarın cadde adını İZUM'un 39 ana arter kaza/olay riski profiliyle eşleştirir."""
+    if not _IZUM_INCIDENT_ARTERIES:
         return None
     rkey = edge.get("road_key")
     if rkey is None:
         rkey = normalize_road_key(edge.get("name", ""))
     if not rkey:
         return None
-    if rkey in _IZUM_ARTERIES:
-        return _IZUM_ARTERIES[rkey]
-    for k, info in _IZUM_ARTERIES.items():
+    if rkey in _IZUM_INCIDENT_ARTERIES:
+        return _IZUM_INCIDENT_ARTERIES[rkey]
+    for k, info in _IZUM_INCIDENT_ARTERIES.items():
         if len(k) >= 5 and k in rkey:
             return info
     return None
@@ -137,18 +150,19 @@ def _match_izum_artery(edge: dict) -> Optional[dict]:
 
 @dataclass
 class DelayMatrix:
-    """İBB İZUM + canlı HERE/TomTom + hava durumu hibrit gecikme modeli."""
+    """İZBB İZUM + canlı HERE/TomTom + hava durumu hibrit gecikme modeli."""
     traffic: Dict[Tuple[str, int], float] = field(default_factory=_default_traffic)
+    incident_prob: Dict[Tuple[str, int], float] = field(default_factory=_default_incident_prob)
     delay_prob: Dict[Tuple[str, int], float] = field(default_factory=_default_delay_prob)
     day_type: str = WEEKDAY
     weather: str = "clear"
     live_overlay: Optional[TrafficOverlay] = None
-    source_label: str = "İBB İZUM Resmi Açık Veri Kalibrasyonu"
+    source_label: str = DEFAULT_EMPIRICAL_LABEL
 
     @classmethod
     def for_query(cls, day_type: str = WEEKDAY, hour: float = 8.0,
                   weather: str = "clear", allow_live: bool = True) -> "DelayMatrix":
-        """Sorgu için varsa canlı/snapshot katmanını, yoksa İZUM kalibrasyonunu hazırlar."""
+        """Sorgu için taze canlı veri, tarihsel snapshot veya İZUM profilini hazırlar."""
         norm_day = WEEKDAY if day_type == WEEKDAY else WEEKEND
         overlay, label = get_traffic_overlay(norm_day, int(hour), allow_live_fetch=allow_live)
         return cls(day_type=norm_day, weather=weather, live_overlay=overlay, source_label=label)
@@ -156,39 +170,49 @@ class DelayMatrix:
     def _key(self, time_min: float) -> Tuple[str, int]:
         return (self.day_type, int(time_min // 60) % 24)
 
+    def eshot_relative_multiplier(self, time_min: float) -> float:
+        """ESHOT araç içi göreli trafik çarpanı: (baz_m(t) / açık_hava_günlük_ort) * hava_katsayısı.
+
+        Hava etkisi günlük ortalamaya bölünmeden ayrı uygulanır; böylece yağmur/fırtına
+        2,5 üst sınırıyla sadeleşip otobüsü hızlandırmaz (açık < yağmur < fırtına korunur).
+        """
+        base_t = self.traffic[self._key(time_min)]
+        mean_base = sum(self.traffic[(self.day_type, h)] for h in range(24)) / 24.0
+        w_traffic, _ = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))
+        return (base_t / (mean_base if mean_base > 0 else 1.0)) * w_traffic
+
     def traffic_multiplier(self, time_min: float, edge: dict) -> float:
-        """Ajanın `traffic_fn` imzası (1.0 - 2.5)."""
+        """Trafik hız çarpanı (1.0 - 2.5): hız/sayım verisinden gelir (kaza sayısı kullanılmaz)."""
         w_traffic, _ = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))
 
-        # 1) Canlı / Snapshot sokak hızı varsa doğrudan kullan
         if self.live_overlay is not None:
             hit = self.live_overlay.lookup(edge.get("mid_lat"), edge.get("mid_lon"))
             if hit is not None:
                 return clamp_traffic_multiplier(hit[0] * w_traffic)
 
-        # 2) İBB İZUM saatlik eğri + cadde bazlı İZUM kaza/yoğunluk ölçeği + yol sınıfı + şerit sayısı
         base = self.traffic[self._key(time_min)]
         hw = str(edge.get("highway", ""))
         road_scale = ROAD_CLASS_SCALE.get(hw, 1.0)
         lanes = int(edge.get("lanes", 1) or 1)
         lane_factor = 0.88 if lanes >= 3 else (0.95 if lanes == 2 else 1.0)
-        art = _match_izum_artery(edge)
-        art_scale = art["traffic_scale"] if (art and base > 1.15 and hw != "motorway") else 1.0
         zone_scale = _hotspot_scale(edge) if (base > 1.15 and hw != "motorway") else 1.0
-        extra = (base - 1.0) * road_scale * lane_factor * art_scale * zone_scale * edge.get("traffic_scale", 1.0)
+        extra = (base - 1.0) * road_scale * lane_factor * zone_scale * edge.get("traffic_scale", 1.0)
         return clamp_traffic_multiplier((1.0 + extra) * w_traffic)
 
     def heavy_traffic_probability(self, time_min: float, edge: dict, mult: float) -> float:
-        """Ağır sıkışıklık / kaza kuyruğu olasılığı p_heavy (0.05 - 0.88)."""
+        """Olay/kaza kaynaklı ağır sıkışıklık olasılığı p_heavy (0.05 - 0.88)."""
         _, w_delay = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))
         if self.live_overlay is not None:
             hit = self.live_overlay.lookup(edge.get("mid_lat"), edge.get("mid_lon"))
             if hit is not None:
                 return min(0.88, max(0.05, hit[1] * w_delay))
 
-        p = (mult - 1.0) / 1.5
-        art = _match_izum_artery(edge)
-        if art and mult > 1.15:
+        # Baz sıkışıklık olasılığı + İZUM saatlik ve cadde bazlı kaza/arıza riski
+        p_cong = max(0.0, (mult - 1.0) / 1.5)
+        p_inc = self.incident_prob[self._key(time_min)]
+        p = 0.65 * p_cong + 0.35 * p_inc
+        art = _match_izum_incident_artery(edge)
+        if art and mult > 1.10:
             p += art["extra_heavy_prob"]
         if self.weather != "clear":
             p *= 1.15

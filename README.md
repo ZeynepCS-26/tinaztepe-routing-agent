@@ -2,7 +2,8 @@
 
 DEÜ Yapay Zeka dersi dönem projesi. İzmir'in herhangi bir noktasından DEÜ Tınaztepe Kampüsü'ne,
 trafik ve sefer gecikmesi belirsizliği altında **beklenen varış süresini minimize eden**
-MDP (Markov Karar Süreci) tabanlı rotalama ajanı. Araba ve toplu taşıma (ESHOT + İZBAN) desteklenir.
+MDP (Markov Karar Süreci) tabanlı rotalama ajanı. Araba ve çok modlu toplu taşıma
+(ESHOT + İZBAN + İzmir Metro + Tramvay) desteklenir.
 
 ## Klasör yapısı
 
@@ -12,16 +13,18 @@ core/
   mdp_agent.py        # MDP durum-eylem-geçiş modeli, Value Iteration     (K2)
   delay_model.py      # Gün/saat bazlı trafik ve rötar tablosu            (K2, K1 verisiyle değişecek)
   graph_adapter.py    # OSMnx yol grafını ajan sözleşmesine çevirme       (K2)
-  transit_graph.py    # ESHOT/İZBAN GTFS'ten toplu taşıma grafı           (K2)
+  transit_graph.py    # ESHOT/İZBAN/Metro/Tramvay GTFS'ten toplu taşıma grafı (K2)
   planner.py          # Arayüz için tek giriş noktası: plan_route()       (K2)
   data_loader.py      # Buca grafı ve durak okuma                         (K1)
 scripts/
   download_izmir_graph.py  # Tüm İzmir sürüş yol ağını indirir (~76 MB)
   download_gtfs.py         # ESHOT, İZBAN, Metro ve Tramvay GTFS verilerini indirir
-  calibrate_izum.py        # İBB İZUM resmi hız/sayım/kaza verilerinden MDP profilini kalibre eder
+  calibrate_izum.py        # İzmir Büyükşehir Belediyesi (İZUM) hız/sayım/kaza verilerinden MDP profilini kalibre eder
   capture_live_traffic.py  # HERE v7 / TomTom ile tüm İzmir sokaklarının canlı trafiğini çeker
 data/
-  izum_calibrated_profile.json  # 72.967 resmi İBB İZUM ölçümünden üretilmiş trafik & kaza profili
+  izum_calibrated_profile.json  # 72.967 kayıtlık birleşik İZBB İZUM profili (19.003 hız/süre + 28.484 sayım + 25.480 kaza)
+deploy_data/
+  izmir_full_drive.compact.json.gz  # Sıkıştırılmış tam İzmir yol ağı (4,71 MB, 61.668 bağlı düğüm)
 tests/test_core.py    # Birim testleri
 docs/mdp_teorik_rapor.md
 ```
@@ -37,7 +40,7 @@ python scripts/download_izmir_graph.py   # Tüm İzmir yol ağı
 python scripts/download_gtfs.py          # ESHOT + İZBAN + Metro + Tramvay GTFS
 ```
 
-*(Not: `data/izum_calibrated_profile.json` repoda hazır gelir; İBB İZUM Excel kaynaklarından sıfırdan üretmek isterseniz `python scripts/calibrate_izum.py` çalıştırabilirsiniz.)*
+*(Not: `data/izum_calibrated_profile.json` ve `deploy_data/izmir_full_drive.compact.json.gz` repoda hazır gelir; İZBB İZUM Excel kaynaklarından sıfırdan üretmek isterseniz `python scripts/calibrate_izum.py` çalıştırabilirsiniz.)*
 
 ### İsteğe Bağlı: Sokak Bazlı Canlı Trafik (HERE Traffic v7 / TomTom)
 
@@ -86,22 +89,28 @@ python -m unittest discover -s tests -v         # testler
 python scripts/benchmark_lateness.py            # başarı ölçütü: zirve saatte geç kalma, MDP vs Dijkstra
 ```
 
-**Canlı ortam (Streamlit Community Cloud):** ana dosya `app.py`, Python 3.12. Veri `.gitignore`'da
-olduğu için `deploy_data.py` açılışta `deploy_data/gtfs/` içindeki GTFS arşivlerini ve hazır sefer
-önbelleğini yerleştirir; tam İzmir yol ağı yoksa repodaki Buca ağıyla çalışır ve bunu ekranda belirtir.
+**Canlı ortam (Streamlit Community Cloud):** ana dosya `app.py`, Python 3.12. `deploy_data.py` açılışta
+`deploy_data/izmir_full_drive.compact.json.gz` (4,71 MB tam İzmir yol ağı) ve `deploy_data/gtfs/`
+arşivlerini otomatik olarak hazırlar (~513 MB RAM).
 
 ## Yöntem (özet)
 
 - **Durum:** (düğüm/durak, günün saati, ulaşım türü). **Eylem:** sür, yürü, bin, aktarma yap.
-- **Geçiş:** her eylemin iki sonucu var: hafif/ağır trafik (araba), zamanında/rötarlı sefer (toplu taşıma).
+- **Geçiş:** arabada hafif/ağır trafik; toplu taşımada biniş/aktarma için zamanında/rötarlı sefer,
+  ESHOT araç içi için ölçekli trafik dalları (raylı araç içi ve yürüme deterministiktir).
 - **Maliyet:** araba `(L/v)·60·m + ışık`; toplu taşıma `yürüme + bekleme·ρ + araç içi + aktarma cezası`.
-- **Çözüm:** Bellman denklemi, Value Iteration. Büyük grafta hedef koridoru alt grafı ve hedefe
-  serbest akış süresi (alt sınır) ile hızlandırılır.
-- **Taban çizgisi:** belirsizlik yok sayılırsa klasik Dijkstra süresi (`free_flow_min`).
+- **Çözüm:** Bellman denklemi, Value Iteration (hedef koridoru alt grafı ve 5 dk zaman kovaları üzerinde
+  geriye doğru öncelikli tarama).
+- **Taban çizgisi:** trafiksiz klasik Dijkstra ve kalkış saatindeki beklenen maliyetli statik Dijkstra.
 
 ## Varsayımlar ve sınırlar
 
-- **Hibrit Trafik Modeli:** Varsayılan olarak İBB İZUM'un **72.967 resmi ölçümünden** (Ana Arter Hız/Süre, Araç Sayım ve 25.480 Kaza/Arıza kaydı) kalibre edilmiş 24 saatlik eğriler ve 39 İzmir ana arterinin gerçek kaza/sıkışıklık risk katsayıları kullanılır; `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` veya kayıtlı saatlik snapshot varsa sokak bazlı canlı hızlar öncelikli devreye girer.
+- **Tarihsel Trafik Profili (canlı trafik değildir):** Hafta içi `06:00–20:00` baz saatlik çarpanları
+  TomTom Traffic Index İzmir 2025 şehir ortalaması araba sürelerinden (~15,5 dk serbest akışa bölünerek);
+  diğer saatler, hafta sonu ve olay/kaza riski (`p_heavy`) İzmir Büyükşehir Belediyesi (İZUM) açık veri
+  portalındaki **72.967 kayıtlık birleşik veri tabanından** (19.003 ana arter hız/süre ölçümü, 28.484 araç
+  sayımı, 25.480 kaza/arıza kaydı) gelir. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk
+  içindeki veriler "Canlı Trafik", daha eski kayıtlar ise açıkça "Tarihsel Snapshot" etiketiyle kullanılır.
 - Yol ağı: kentsel İzmir (Urla-Menderes-Çiğli-Karşıyaka-Bornova-Buca-Gaziemir). Dışı kapsam dışı.
 - İZBAN takvim verisi eski (2022-2025); sefer düzeni olarak kullanılıyor.
 - Zaman 5 dk çözünürlükte ayrıklaştırılmıştır.

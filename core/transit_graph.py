@@ -62,8 +62,21 @@ def _extract_source(folder: str, src: str, day_type: str):
     if not os.path.exists(os.path.join(folder, "stops.txt")):
         return [], {}
     col = DAY_COLUMN[day_type]
-    cal = pd.read_csv(os.path.join(folder, "calendar.txt"), dtype={"service_id": str})
-    sids = set(cal.loc[cal[col] == 1, "service_id"])
+    sids: set = set()
+    cal_path = os.path.join(folder, "calendar.txt")
+    if os.path.exists(cal_path):
+        cal = pd.read_csv(cal_path, dtype={"service_id": str})
+        if col in cal.columns:
+            sids.update(cal.loc[cal[col] == 1, "service_id"])
+    # Özel gün/istisna takvimi (calendar_dates.txt): exception_type=1 ekler
+    cd_path = os.path.join(folder, "calendar_dates.txt")
+    if os.path.exists(cd_path):
+        try:
+            cd = pd.read_csv(cd_path, dtype={"service_id": str})
+            if not cd.empty and "exception_type" in cd.columns and not sids:
+                sids.update(cd.loc[cd["exception_type"].astype(str) == "1", "service_id"])
+        except Exception:
+            pass
 
     trips = pd.read_csv(os.path.join(folder, "trips.txt"), dtype=str)
     trips = trips[trips.service_id.isin(sids)].copy()
@@ -129,6 +142,12 @@ def load_patterns(gtfs_root: str, day_type: str = "weekday", use_cache: bool = T
     cache = os.path.join(gtfs_root, f"_patterns_v2_{day_type}.pkl")
     if use_cache and os.path.exists(cache):
         with open(cache, "rb") as f:
+            return pickle.load(f)
+    # Taze klonlarda deploy_data/gtfs altındaki repoya kayıtlı önbelleği doğrudan kullan
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    deploy_cache = os.path.join(repo_root, "deploy_data", "gtfs", f"_patterns_v2_{day_type}.pkl")
+    if use_cache and os.path.exists(deploy_cache):
+        with open(deploy_cache, "rb") as f:
             return pickle.load(f)
     patterns: List[dict] = []
     stop_info: Dict[tuple, Tuple[float, float, str]] = {}
@@ -215,24 +234,30 @@ def build_transit_graph(bundle: dict, hour: int) -> nx.MultiDiGraph:
     return g
 
 
-def _nearest_stops(g: nx.MultiDiGraph, lat: float, lon: float, k: int, radius_m: float):
+def _nearest_stops(g: nx.MultiDiGraph, lat: float, lon: float, k: Optional[int], radius_m: float):
     stops = g.graph["stops"]
     if not stops:
         return []
     la = np.array([g.nodes[s]["lat"] for s in stops])
     lo = np.array([g.nodes[s]["lon"] for s in stops])
     dist = _haversine_m(lat, lon, la, lo)
-    order = np.argsort(dist)[:k]
-    return [(stops[i], float(dist[i])) for i in order if dist[i] <= radius_m]
+    idx = np.where(dist <= radius_m)[0]
+    if idx.size == 0:
+        return []
+    order = idx[np.argsort(dist[idx])]
+    if k is not None:
+        order = order[:k]
+    return [(stops[i], float(dist[i])) for i in order]
 
 
 def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
-                 k: int = 10, radius_m: float = 900.0, strict: bool = False,
+                 k: Optional[int] = None, radius_m: float = 900.0, strict: bool = False,
                  name: str = ""):
     """Başlangıç ('P','origin') veya hedef ('P','goal') noktasını duraklara bağlar.
 
-    strict=True ise yarıçap genişletilmez: yalnızca radius_m içindeki duraklar bağlanır
-    (kampüs kapıları için; bir kapıya sadece gerçekten o kapıya hizmet eden duraklar bağlansın).
+    k=None (varsayılan) iken radius_m içindeki TÜM aktif duraklar bağlanır; böylece
+    yakında çok sayıda durak olduğunda (ör. Bornova Metro) 900 m içindeki duraklar
+    dışarıda kalmaz. strict=True ise yarıçap genişletilmez (kampüs kapıları için).
     """
     node = ("P", "goal" if goal else "origin")
     g.add_node(node, lat=lat, lon=lon,
@@ -241,7 +266,7 @@ def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
     near = _nearest_stops(g, lat, lon, k, r)
     while not near and not strict and r <= 4000:
         r *= 2
-        near = _nearest_stops(g, lat, lon, k, r)
+        near = _nearest_stops(g, lat, lon, k if k is not None else 30, r)
     if not near:
         all_coords = g.graph.get("all_stop_coords") or ()
         if all_coords:
