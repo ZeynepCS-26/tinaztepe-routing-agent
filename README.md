@@ -86,6 +86,10 @@ python -m unittest discover -s tests -v         # testler
 python scripts/benchmark_lateness.py            # başarı ölçütü: zirve saatte geç kalma, MDP vs Dijkstra
 ```
 
+**Canlı ortam (Streamlit Community Cloud):** ana dosya `app.py`, Python 3.12. Veri `.gitignore`'da
+olduğu için `deploy_data.py` açılışta `deploy_data/gtfs/` içindeki GTFS arşivlerini ve hazır sefer
+önbelleğini yerleştirir; tam İzmir yol ağı yoksa repodaki Buca ağıyla çalışır ve bunu ekranda belirtir.
+
 ## Yöntem (özet)
 
 - **Durum:** (düğüm/durak, günün saati, ulaşım türü). **Eylem:** sür, yürü, bin, aktarma yap.

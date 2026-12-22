@@ -249,3 +249,22 @@ def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
         else:
             _add(g, node, s, mode="walk", walk_min=w)
     return node
+
+
+def attach_campus_goal(g: nx.MultiDiGraph, stop_ids, name: str = "DEÜ Tınaztepe",
+                       src: str = "eshot"):
+    """Hedefi kampüs içindeki varış duraklarına bağlar: o durakta inen yolcu kampüse varmıştır.
+
+    Durak bu saatin grafında yoksa None döner (çağıran eski kapı bağlamasına düşebilir).
+    """
+    stops = [("S", src, sid) for sid in stop_ids if ("S", src, sid) in g]
+    if not stops:
+        return None
+    node = ("P", "goal")
+    s0 = g.nodes[stops[0]]
+    g.add_node(node, lat=s0["lat"], lon=s0["lon"], name=name, kind="point")
+    for s in stops:
+        _add(g, s, node, mode="walk", walk_min=0.0)
+        for b in g.graph["onboard_at"].get(s, ()):
+            _add(g, b, node, mode="walk", walk_min=0.0)
+    return node

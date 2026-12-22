@@ -14,14 +14,27 @@ import os
 from datetime import datetime, timedelta
 
 import folium
+import networkx as nx
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit_folium import st_folium
 
-from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CLOSED_GATES
-from core.planner import GTFS_ROOT, ROAD_PATH, plan_route
+import core.planner as planner_mod
+from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, CLOSED_GATES
+from core.planner import plan_route
+from deploy_data import BUCA_GRAPH, prepare as prepare_data
 
-st.set_page_config(page_title="Tınaztepe Akıllı Rotalama Ajanı", page_icon="🧭", layout="wide")
+st.set_page_config(page_title="Tınaztepe Akıllı Rotalama Ajanı", layout="wide")
+
+NAVY = "#14213d"
+
+
+def notice(text_html: str, bg: str = NAVY, fg: str = "#ffffff") -> None:
+    """Düz, opak bilgi kutusu (ikon ve yarı saydam renk yok)."""
+    st.markdown(f'<div style="background:{bg};color:{fg};padding:0.75rem 1rem;border-radius:4px;'
+                f'margin:0 0 1rem 0;line-height:1.5;">{text_html}</div>', unsafe_allow_html=True)
+
 
 # Hazır başlangıç noktaları (koordinatlar ESHOT GTFS durak konumlarından)
 PRESETS = {
@@ -40,34 +53,37 @@ PRESETS = {
     "Karşıyaka": (38.4592, 27.1100),
     "Gaziemir": (38.3190, 27.1330),
 }
-MAP_PICK = "📍 Haritadan seç (haritaya tıkla)"
+MAP_PICK = "Haritadan seç (haritaya tıkla)"
 DAYS = {"Hafta içi": "weekday", "Cumartesi": "saturday", "Pazar": "sunday"}
 WEATHER = {"Açık": "clear", "Yağmurlu": "rain", "Fırtına / sağanak": "storm"}
 GATE_CHOICES = {"Otomatik (en hızlı açık kapı)": "auto"} | {g.label: k for k, g in ACTIVE_GATES.items()}
 MODES = {"Araba": "car", "Toplu taşıma": "transit", "İkisini karşılaştır": "both"}
 MODE_TR = {"car": "Araba", "transit": "Toplu taşıma"}
-GATE_SHORT = {"hukuk": "Hukuk", "ust": "Üst/Doğu"}
+GATE_SHORT = {"hukuk": "Hukuk", "ust": "2. kapı", "durak": "Seçilen durak"}
+STOP_AUTO = "Kampüse girişteki ilk durak (otomatik)"
+STOP_CHOICES = [STOP_AUTO] + list(CAMPUS_STOPS)
 COLOR = {"mdp": "#1f6feb", "baseline": "#d1242f"}
 
 
-def _missing_data() -> list[str]:
-    missing = []
-    if not os.path.exists(ROAD_PATH):
-        missing.append("python scripts/download_izmir_graph.py")
-    if not os.path.isdir(GTFS_ROOT):
-        missing.append("python scripts/download_gtfs.py")
-    return missing
+@st.cache_resource(show_spinner="Veri hazırlanıyor (ilk açılışta bir kez)...")
+def _data_status() -> dict:
+    """Canlı ortamda eksik veriyi repodaki arşivlerden tamamlar (bkz. deploy_data.py)."""
+    return prepare_data()
 
 
 @st.cache_data(show_spinner=False, max_entries=64)
 def run_planner(lat: float, lon: float, hour: float, day_type: str, mode: str,
-                weather: str, gate: str) -> dict:
+                weather: str, gate: str, dest_stop: str = "") -> dict:
     """plan_route sonucunu sözlük olarak önbelleğe alır (aynı sorgu ikinci kez hesaplanmaz)."""
     return plan_route(lat, lon, hour=hour, day_type=day_type, mode=mode,
-                      weather=weather, gate=gate).to_dict()
+                      weather=weather, gate=gate, dest_stop=dest_stop).to_dict()
 
 
-missing = _missing_data()
+DATA = _data_status()
+# Önbellekli hazırlık yeniden çalışmasa da (ör. core modülü yeniden yüklendiğinde) Buca ağı yolu korunur
+if DATA["road_graph"] == "buca":
+    planner_mod.ROAD_PATH = BUCA_GRAPH
+missing = DATA["missing"]
 if missing:
     st.error("Veri dosyaları bulunamadı. Proje kökünde şu komutları çalıştırın:\n\n"
              + "\n".join(f"    {c}" for c in missing))
@@ -91,6 +107,129 @@ st.sidebar.markdown(
     f'margin:0 0 0.6rem 0;">R{ROAD_O_SVG}TA</div>',
     unsafe_allow_html=True,
 )
+
+# --------------------------------------------------------------------------- #
+# Giriş: kayıt / kurumsal başvuru / demo (DEMO: kayıtlar yalnızca bu oturumda tutulur)
+# --------------------------------------------------------------------------- #
+ORG_TYPES = {"Otobüs işletmesi (ESHOT vb.)": "bus", "Taksi / taksi durağı": "taxi"}
+ROLE_TR = {"bireysel": "Bireysel", "kurumsal": "Kurumsal", "demo": "Demo"}
+st.session_state.setdefault("auth", None)
+st.session_state.setdefault("screen", "home")
+
+
+def _go(screen: str) -> None:
+    st.session_state.screen = screen
+    st.rerun()
+
+
+def _landing() -> None:
+    st.markdown(
+        '<div style="font-size:3.4rem;font-weight:800;letter-spacing:0.06em;line-height:1.1;'
+        f'margin:1rem 0 0.4rem 0;">R{ROAD_O_SVG}TA</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("#### Tınaztepe Akıllı Rotalama Ajanı")
+    st.caption("Trafik ve sefer gecikmesi belirsizliği altında DEÜ Tınaztepe Kampüsü'ne en güvenilir yol.")
+    scr = st.session_state.screen
+
+    if scr == "home":
+        c1, c2 = st.columns(2, gap="large")
+        with c1.container(border=True):
+            st.markdown("### Bireysel kullanım")
+            st.write("Öğrenci ve personel: kampüse araba ya da otobüsle en güvenilir rota ve hat önerisi.")
+            if st.button("Kayıt ol", key="b_ind", type="primary", width="stretch"):
+                _go("reg_ind")
+        with c2.container(border=True):
+            st.markdown("### Kurumsal kullanım")
+            st.write("Otobüs işletmeleri ve taksiler: kampüs seferleri için rota planlama. "
+                     "Başvurular tarafımızca onaylanır.")
+            if st.button("Başvuru yap", key="b_org", type="primary", width="stretch"):
+                _go("reg_org")
+        st.write("")
+        if st.button("Kayıt olmadan demo ile devam et", width="stretch"):
+            st.session_state.auth = {"role": "demo", "name": "Demo kullanıcı", "status": "active"}
+            st.rerun()
+
+    elif scr == "reg_ind":
+        st.markdown("### Bireysel kayıt")
+        with st.form("f_ind"):
+            name = st.text_input("Ad soyad")
+            email = st.text_input("E-posta")
+            pw = st.text_input("Şifre", type="password")
+            ok = st.form_submit_button("Kayıt ol ve başla", type="primary")
+        if ok:
+            if not (name.strip() and "@" in email and len(pw) >= 6):
+                st.error("Ad, geçerli bir e-posta ve en az 6 karakterli şifre gerekli.")
+            else:
+                st.session_state.auth = {"role": "bireysel", "name": name.strip(), "status": "active"}
+                st.rerun()
+        if st.button("Geri"):
+            _go("home")
+
+    elif scr == "reg_org":
+        st.markdown("### Kurumsal başvuru")
+        with st.form("f_org"):
+            org = st.text_input("Kurum adı")
+            org_type = st.selectbox("Kurum türü", list(ORG_TYPES))
+            name = st.text_input("Yetkili ad soyad")
+            email = st.text_input("Kurumsal e-posta")
+            pw = st.text_input("Şifre", type="password")
+            ok = st.form_submit_button("Başvuruyu gönder", type="primary")
+        if ok:
+            if not (org.strip() and name.strip() and "@" in email and len(pw) >= 6):
+                st.error("Tüm alanlar, geçerli bir e-posta ve en az 6 karakterli şifre gerekli.")
+            else:
+                st.session_state.auth = {"role": "kurumsal", "name": org.strip(),
+                                         "org_type": ORG_TYPES[org_type], "status": "pending"}
+                st.rerun()
+        if st.button("Geri"):
+            _go("home")
+    st.caption("Demo sürüm: kayıt bilgileri hiçbir yerde saklanmaz, yalnızca bu oturumda kullanılır.")
+
+
+def _org_status(auth: dict) -> None:
+    st.markdown(f"## {auth['name']}")
+    if auth["status"] == "pending":
+        notice("Başvurunuz alındı ve <b>onay bekliyor</b>. Onaylandığında kurumsal panel açılacak.")
+        with st.expander("Yönetici onayı (yalnızca demo için)"):
+            st.caption("Gerçek sistemde bu adım platform ekibi tarafından yapılır.")
+            a, b = st.columns(2)
+            if a.button("Onayla", type="primary", width="stretch"):
+                auth["status"] = "active"
+                st.rerun()
+            if b.button("Reddet", width="stretch"):
+                auth["status"] = "rejected"
+                st.rerun()
+    else:
+        notice("Kaydınız <b>onaylanmadı</b>. Bilgilerinizi kontrol edip yeniden başvurabilirsiniz.", bg="#7a1c1c")
+    if st.button("Başa dön"):
+        st.session_state.auth = None
+        _go("home")
+
+
+AUTH = st.session_state.auth
+if AUTH is None:
+    _landing()
+    st.stop()
+if AUTH["role"] == "kurumsal" and AUTH["status"] != "active":
+    _org_status(AUTH)
+    st.stop()
+
+st.sidebar.caption(f"{ROLE_TR[AUTH['role']]} · {AUTH['name']}")
+if st.sidebar.button("Çıkış", width="stretch"):
+    for k in ("auth", "results", "errors", "query"):
+        st.session_state.pop(k, None)
+    st.session_state.screen = "home"
+    st.rerun()
+
+# Rol bazında ulaşım seçenekleri: bireysel ve demo hepsini görür; kurumsalda işletme türüne göre
+if AUTH["role"] == "kurumsal":
+    if AUTH.get("org_type") == "taxi":
+        ROLE_MODES = {"Taksi (araç)": "car"}
+    else:
+        ROLE_MODES = {"Otobüs (toplu taşıma)": "transit"}
+else:
+    ROLE_MODES = MODES
 start_choice = st.sidebar.selectbox("Başlangıç noktası", [MAP_PICK] + list(PRESETS), index=1)
 st.session_state.setdefault("clicked", None)
 if start_choice == MAP_PICK:
@@ -105,9 +244,14 @@ default_dep = (now + timedelta(minutes=15 - now.minute % 15)).time().replace(sec
 dep_t = st.sidebar.time_input("Yola çıkış saati", value=default_dep, step=900)
 day_label = st.sidebar.radio("Gün", list(DAYS), index=0 if now.weekday() < 5 else (1 if now.weekday() == 5 else 2),
                              horizontal=True)
-mode_label = st.sidebar.radio("Ulaşım türü", list(MODES), horizontal=True)
+mode_label = st.sidebar.radio("Ulaşım türü", list(ROLE_MODES), horizontal=True)
 weather_label = st.sidebar.selectbox("Hava durumu", list(WEATHER))
-gate_label = st.sidebar.selectbox("Kampüs girişi", list(GATE_CHOICES))
+# Kapı seçimi yok: araba/taksi en uygun açık kapıya gider; otobüste kampüs içi iniş durağı seçilir
+if ROLE_MODES.get(mode_label) in ("transit", "both"):
+    stop_label = st.sidebar.selectbox("Kampüste ineceğin durak", STOP_CHOICES)
+else:
+    stop_label = STOP_AUTO
+    st.sidebar.caption("Varış: DEÜ Tınaztepe Kampüsü (en uygun açık kapı otomatik seçilir)")
 go = st.sidebar.button("Rotayı hesapla", type="primary", width="stretch", disabled=origin is None)
 
 st.sidebar.divider()
@@ -120,8 +264,9 @@ st.sidebar.caption("Veri: OpenStreetMap yol ağı · ESHOT, İZBAN, Metro, Tramv
 hour = dep_t.hour + dep_t.minute / 60
 day_type = DAYS[day_label]
 weather = WEATHER[weather_label]
-gate = GATE_CHOICES[gate_label]
-mode = MODES[mode_label]
+gate = "auto"
+dest_stop = "" if stop_label == STOP_AUTO else stop_label
+mode = ROLE_MODES[mode_label]
 
 # --------------------------------------------------------------------------- #
 # Hesaplama
@@ -130,16 +275,43 @@ st.title("Tınaztepe Akıllı Rotalama Ajanı")
 st.caption("İzmir'in herhangi bir noktasından DEÜ Tınaztepe Kampüsü'ne, trafik ve sefer gecikmesi "
            "belirsizliği altında **beklenen varış süresini en aza indiren** MDP rotası; klasik Dijkstra ile "
            "karşılaştırmalı.")
+if DATA["road_graph"] == "buca":
+    notice("Bu sürümde araba rotaları <b>Buca yol ağı</b> ile hesaplanıyor; Buca dışından başlayan "
+           "araba rotaları bulunamayabilir. Toplu taşıma tüm İzmir'i kapsar.")
+
+# Yüklenme ekranı: "ROTA hesaplanıyor", O harfi (yol halkası) tekerlek gibi döner.
+LOADER_HTML = (
+    "<style>@keyframes rota-spin{to{transform:rotate(360deg)}}"
+    ".rota-loader{position:fixed;inset:0;z-index:999990;display:flex;align-items:center;"
+    "justify-content:center;background:rgba(14,17,23,.55);}"
+    ".rota-card{background:#161a22;border:1px solid #2b313c;border-radius:16px;padding:1.6rem 2.2rem;"
+    "text-align:center;}"
+    ".rota-word{font-size:3.2rem;font-weight:800;letter-spacing:.06em;line-height:1.1;color:#fafafa;}"
+    ".rota-word svg,[aria-label=\"ROTA\"] svg{animation:rota-spin 1.1s linear infinite;transform-origin:50% 50%;}"
+    ".rota-sub{margin-top:.5rem;color:#c9ced6;font-size:1.05rem;}</style>"
+    '<div class="rota-loader" role="status" aria-live="polite"><div class="rota-card">'
+    f'<div class="rota-word">R{ROAD_O_SVG}TA</div>'
+    '<div class="rota-sub">Rota hesaplanıyor…</div></div></div>'
+)
 
 if go and origin is not None:
     modes = ["car", "transit"] if mode == "both" else [mode]
     results, errors = {}, {}
-    with st.spinner("Ajan MDP'yi çözüyor (ilk sorguda yol ağı yüklenir, biraz sürebilir)…"):
+    loader = st.empty()
+    loader.markdown(LOADER_HTML, unsafe_allow_html=True)
+    try:
         for m in modes:
             try:
-                results[m] = run_planner(origin[0], origin[1], hour, day_type, m, weather, gate)
+                results[m] = run_planner(origin[0], origin[1], hour, day_type, m, weather, gate,
+                                         dest_stop if m == "transit" else "")
             except ValueError as e:
                 errors[m] = str(e)
+            except nx.NetworkXException:
+                errors[m] = ("Bu başlangıç noktasından kampüse yol ağında bağlantı bulunamadı "
+                             "(nokta yüklü yol ağının dışında olabilir).")
+    finally:
+        loader.empty()
+    st.session_state.scroll_to_result = True
     st.session_state.results = results
     st.session_state.errors = errors
     st.session_state.query = dict(origin=origin, time=dep_t.strftime("%H:%M"), day=day_label,
@@ -151,7 +323,7 @@ errors: dict = st.session_state.get("errors", {})
 # --------------------------------------------------------------------------- #
 # Harita
 # --------------------------------------------------------------------------- #
-col_map, col_info = st.columns([3, 2], gap="medium")
+col_map = st.container()
 
 with col_map:
     fmap = folium.Map(location=list(CAMPUS_CENTER), zoom_start=13, control_scale=True, tiles="OpenStreetMap")
@@ -191,19 +363,20 @@ with col_map:
         if c != st.session_state.clicked:
             st.session_state.clicked = c
             st.rerun()
-    st.caption("🔵 MDP ajanı (araba) · 🟣 MDP ajanı (toplu taşıma) · 🔴 kesikli: klasik Dijkstra · "
-               "🟩 açık kapı · 🟥 kapalı kapı")
+    st.caption("Mavi çizgi: MDP ajanı (araba) · Mor çizgi: MDP ajanı (toplu taşıma) · "
+               "Kırmızı kesikli çizgi: klasik Dijkstra · Yeşil işaret: açık kapı · Kırmızı işaret: kapalı kapı")
 
 # --------------------------------------------------------------------------- #
 # Sonuç paneli
 # --------------------------------------------------------------------------- #
-with col_info:
+st.markdown('<div id="rota-sonuc"></div>', unsafe_allow_html=True)
+with st.container():
     for m, msg in errors.items():
         st.warning(f"{MODE_TR[m]}: {msg}")
 
     if not results:
         if not errors:
-            st.info("Soldan başlangıç noktasını, saati ve ulaşım türünü seç; **Rotayı hesapla**'ya bas.")
+            notice("Soldan başlangıç noktasını, saati ve ulaşım türünü seç; <b>Rotayı hesapla</b>'ya bas.")
             st.markdown(
                 "**Nasıl çalışır?**\n"
                 "1. **Veri:** OSM yol ağı, ESHOT/İZBAN/Metro/Tramvay tarifeleri, İBB İZUM trafik ölçümleri.\n"
@@ -218,8 +391,8 @@ with col_info:
 
         if len(results) == 2:
             best_mode = min(results, key=lambda k: results[k]["expected_min"])
-            st.success(f"**Daha hızlı seçenek: {MODE_TR[best_mode]}** "
-                       f"({results[best_mode]['expected_min']:.0f} dk beklenen)")
+            notice(f"<b>Daha hızlı seçenek: {MODE_TR[best_mode]}</b> "
+                   f"({results[best_mode]['expected_min']:.0f} dk beklenen)")
             st.dataframe(pd.DataFrame([{
                 "Tür": MODE_TR[m],
                 "Kapı": GATE_SHORT.get(r["gate_key"], r["gate_key"]),
@@ -228,8 +401,9 @@ with col_info:
                 "İyileşme": f"%{r['improvement_pct']:.1f}",
             } for m, r in results.items()]), hide_index=True, width="stretch")
 
-        for m, r in results.items():
-            with st.container(border=True):
+        cols = st.columns(len(results), gap="medium")
+        for col, (m, r) in zip(cols, results.items()):
+            with col.container(border=True):
                 st.markdown(f"#### {MODE_TR[m]} → {r['entry_gate']}")
                 c1, c2 = st.columns(2)
                 diff = r["expected_min"] - r["baseline_expected_min"]
@@ -253,3 +427,13 @@ with col_info:
         st.download_button("Sonucu JSON olarak indir",
                            json.dumps(results, ensure_ascii=False, indent=2),
                            file_name="rota_sonucu.json", mime="application/json")
+
+    # Yeni hesaplamadan sonra sayfa sonuç bölümüne kayar.
+    if st.session_state.pop("scroll_to_result", False):
+        components.html(
+            "<script>const d=window.parent.document;"
+            "const go=()=>{const el=d.getElementById('rota-sonuc');"
+            "if(el){el.scrollIntoView({behavior:'smooth',block:'start'});}};"
+            "setTimeout(go,300);setTimeout(go,1200);</script>",
+            height=0,
+        )
