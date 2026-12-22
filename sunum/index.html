@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>ROTA sunumu</title>
 <meta name="claude:search" content="Tınaztepe Akıllı Rotalama Ajanı (ROTA) proje sunumu. Tek sayfada, tıkladıkça değişen 3B bir İzmir Buca haritası üzerinde ilerler: sağa tıklamak ileri, sola tıklamak geri götürür. Her durakta arka plan o anki konuyu gösterir: gerçek rotalar, kapılar, veri katmanları, karar ağacı, 300 günlük ölçüm, 3B sonuç sütunları.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,8 +32,8 @@
   --sheet:light-dark(rgba(251,250,246,.55),rgba(32,37,43,.6));
   --ease:cubic-bezier(.65,.02,.2,1);
 }
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* sunum her ortamda açık renk: sayfayı açan yer koyu tema istese de */
+:root,:root[data-theme],html[data-theme=dark]{color-scheme:light!important}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--land);color:var(--ink);font:18px/1.45 Barlow,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -42,25 +43,46 @@ h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
 /* sahne */
 #stage{position:fixed;inset:0;perspective:1500px;perspective-origin:62% 30%;cursor:e-resize;overflow:hidden}
 #stage.back{cursor:w-resize}
-#world{position:absolute;left:61%;top:56%;transform-style:preserve-3d;will-change:transform}
+#world{position:absolute;left:61%;top:56%;transition:top 1.7s var(--ease);transform-style:preserve-3d;will-change:transform}
 #map{position:absolute;left:0;top:0;width:2000px;height:1348px;transform-origin:0 0;transform-style:preserve-3d;transition:transform 1.7s var(--ease),--rz 1.7s var(--ease),--rx 1.7s var(--ease)}
 .lay{position:absolute;left:0;top:0;width:2000px;height:1348px;overflow:visible;transform:translateZ(var(--z,0px));transition:transform 1.4s var(--ease)}
-.sheet{fill:var(--sheet);stroke:var(--rule);stroke-width:2;opacity:0;transition:opacity 1s}
+.sheet{fill:url(#sheetT);opacity:0;transition:opacity 1s}
+#roads{position:absolute;transform:translateZ(0);pointer-events:none}
+#fleet{transform-style:preserve-3d;pointer-events:none}
+.veh{position:absolute;left:0;top:0;transform-style:preserve-3d;opacity:0;transition:opacity .5s;will-change:transform}
+.veh.on{opacity:var(--fo,1)}
+.veh i{position:absolute;display:block;background:var(--c)}
+.veh{--body:var(--c);--dark:color-mix(in srgb,var(--c) 62%,#000);--glass:#BFD6F2;--tyre:#0B0C0E}
+.veh .tp{background:linear-gradient(90deg,transparent 22%,color-mix(in srgb,var(--c) 70%,#fff) 22% 48%,transparent 48%),color-mix(in srgb,var(--c) 88%,#fff)}
+.veh.car .tp{background:linear-gradient(90deg,var(--body) 0 25%,color-mix(in srgb,var(--c) 75%,#000) 25% 78%,var(--body) 78%)}
+/* yan yüzler: A'nın alt kenarı, B'nin üst kenarı yerde */
+.veh .sdA{background:radial-gradient(circle at 18% 100%,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),radial-gradient(circle at 82% 100%,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),repeating-linear-gradient(90deg,transparent 0 13px,var(--dark) 13px 15px),linear-gradient(to top,var(--dark) 0 30%,var(--glass) 30% 82%,var(--body) 82%)}
+.veh .sdB{background:radial-gradient(circle at 18% 0,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),radial-gradient(circle at 82% 0,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),repeating-linear-gradient(90deg,transparent 0 13px,var(--dark) 13px 15px),linear-gradient(to bottom,var(--dark) 0 30%,var(--glass) 30% 82%,var(--body) 82%)}
+.veh.car .sdA{background:radial-gradient(circle at 22% 100%,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),radial-gradient(circle at 78% 100%,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),linear-gradient(to top,var(--body) 0 50%,transparent 50%),linear-gradient(90deg,transparent 0 22%,var(--glass) 22% 76%,transparent 76%),var(--body)}
+.veh.car .sdB{background:radial-gradient(circle at 22% 0,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),radial-gradient(circle at 78% 0,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),linear-gradient(to bottom,var(--body) 0 50%,transparent 50%),linear-gradient(90deg,transparent 0 22%,var(--glass) 22% 76%,transparent 76%),var(--body)}
+/* ön yüz: sol kenarı yerde; arka yüz: sağ kenarı yerde */
+.veh .fr{background:linear-gradient(90deg,var(--dark) 0 12%,#FFE27A 12% 18%,var(--body) 18% 34%,var(--glass) 34% 88%,var(--body) 88%)}
+.veh .bk{background:linear-gradient(270deg,var(--dark) 0 12%,#E5402A 12% 18%,var(--body) 18% 55%,color-mix(in srgb,var(--glass) 60%,#000) 55% 85%,var(--body) 85%)}
+.veh .sh{background:rgba(0,0,0,.4);border-radius:4px}
 body.up1 .l1 .sheet,body.up2 .l2 .sheet{opacity:1}
-body.up1 .l1{--z:170px}
-body.up2 .l2{--z:340px}
+body.veri #world{top:66%}
+body.up1 .l1,body.up1 .bb.lz1{--z:calc(15vh / var(--s,1))}
+.bb.lz1,.bb.lz2{transition:transform 1.4s var(--ease)}
+body.up2 .l2,body.up2 .bb.lz2{--z:calc(30vh / var(--s,1))}
 .lay text{font:600 26px Barlow,Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:6px}
 .minor{stroke:var(--minor);stroke-width:2;fill:none}
 .midc{stroke:var(--midc);stroke-width:6;fill:none}
 .mid{stroke:var(--mid);stroke-width:3.6;fill:none}
 .majc{stroke:var(--majc);stroke-width:10;fill:none}
 .maj{stroke:var(--maj);stroke-width:6.5;fill:none}
-.traffic{stroke:var(--dij);stroke-width:7;fill:none;stroke-dasharray:3 16;stroke-linecap:round;animation:flow 1.6s linear infinite}
+.traffic{stroke:var(--dij);stroke-width:7;fill:none;stroke-dasharray:3 16;stroke-linecap:round}
 @keyframes flow{to{stroke-dashoffset:-38}}
 .rt{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .6s}
 .rt.on{opacity:1}
 .rt.m{stroke:var(--mdp);stroke-width:12}
 .rt.d{stroke:var(--dij);stroke-width:9}
+.rt.ret{stroke-width:5}
+.rt.ret.on{opacity:.45}
 .bus{fill:var(--paper);stroke:var(--mdp);stroke-width:6;opacity:0;transition:opacity .5s}
 .bus.on{opacity:1}
 .gate{fill:var(--mdp);stroke:var(--paper);stroke-width:5}
@@ -73,7 +95,7 @@ body.gates .ring{animation:ping 2.2s ease-out infinite}
 .fxs.v{opacity:1}
 .laylab{font:700 70px "Barlow Condensed",Arial,sans-serif!important;fill:var(--ink)!important;stroke:none!important}
 .laylab tspan{font:500 40px Barlow,Arial,sans-serif;fill:var(--soft)}
-.bound{fill:none;stroke:var(--dij);stroke-width:8;stroke-dasharray:28 18;animation:flow 2.4s linear infinite}
+.bound{fill:none;stroke:var(--dij);stroke-width:8;stroke-dasharray:28 18}
 .bound.next{stroke:var(--mdp);stroke-width:7}
 
 /* 3B nesneler: haritanın üstünde duran etiketler, sütunlar, kareler */
@@ -92,15 +114,13 @@ body.gates .ring{animation:ping 2.2s ease-out infinite}
 .bx .f1{background:color-mix(in srgb,var(--c) 78%,#000)}
 .bx .f2{background:color-mix(in srgb,var(--c) 60%,#000)}
 .bx .f3{background:color-mix(in srgb,var(--c) 66%,#000)}
-.grid3{position:absolute;transform-style:preserve-3d;visibility:hidden;transition:visibility 0s .7s}
+.grid3{position:absolute;visibility:hidden;transition:visibility 0s .7s}
 .grid3.v{visibility:visible;transition:none}
-.tl{position:absolute;width:13px;height:13px;border-radius:1px;background:var(--tile);transform-style:preserve-3d;transform:scale(0);transition:transform .7s var(--ease),background .5s}
+.tl{position:absolute;width:13px;height:13px;border-radius:1px;background:var(--tile);transform:scale(0);transition:transform .7s var(--ease),background .5s,box-shadow .7s var(--ease)}
 .grid3.v .tl{transform:none;transition-delay:calc(var(--i) * 1.4ms)}
-.grid3.a .tl.late{transform:translateZ(34px);background:var(--dij)}
+.grid3.a .tl.late{transform:translate(-3px,-9px);background:var(--dij);box-shadow:1px 3px 0 color-mix(in srgb,var(--dij) 70%,#000),3px 9px 0 color-mix(in srgb,var(--dij) 55%,#000)}
 .grid3.mdp.a .tl{background:var(--mdp)}
-.tl b{position:absolute;left:0;top:100%;width:100%;height:0;background:color-mix(in srgb,var(--dij) 70%,#000);transform-origin:50% 0;transform:rotateX(-90deg);transition:height .7s var(--ease);transition-delay:inherit}
-.grid3.a .tl.late b{height:34px}
-#rain{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1s}
 body.rain #rain{opacity:1}
 
 /* kart */
@@ -164,11 +184,6 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 #tools button{font:600 15px Barlow,Arial,sans-serif;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:0 14px;cursor:pointer}
 #tools button:focus-visible{outline:3px solid var(--dij)}
 #count{font:600 16px Barlow,Arial,sans-serif;color:var(--soft);margin-right:6px}
-.edge{position:fixed;top:50%;width:52px;height:52px;margin-top:-26px;border-radius:50%;background:var(--paper);border:1px solid var(--rule);display:grid;place-items:center;opacity:0;transition:opacity .3s;pointer-events:none;color:var(--ink)}
-#eL{left:10px}#eR{right:10px}
-#stage:hover~#eR{opacity:.9}
-#stage.back:hover~#eR{opacity:0}
-#stage.back:hover~#eL{opacity:.9}
 
 @media (max-width:760px){
   #panel,#panel.alt{left:12px;right:12px;width:auto;top:auto;bottom:96px;transform:none;max-height:50%;overflow:auto;padding:18px 18px 14px}
@@ -186,22 +201,19 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 <div id="stage" aria-hidden="true">
   <div id="world">
     <div id="map">
+      <canvas id="roads"></canvas>
       <svg class="lay l0" viewBox="0 0 2000 1348">
-        <rect width="2000" height="1348" fill="var(--block)" opacity=".5"/>
-        <path class="minor" id="pMinor"/>
-        <path class="midc" id="pMidC"/><path class="mid" id="pMid"/>
-        <path class="majc" id="pMajC"/><path class="maj" id="pMaj"/>
         <g id="fx0"></g>
       </svg>
       <svg class="lay l1" viewBox="0 0 2000 1348">
-        <rect class="sheet" width="2000" height="1348"/>
+        <defs><radialGradient id="sheetT" cx=".5" cy=".5" r=".62"><stop offset=".4" style="stop-color:color-mix(in srgb,var(--mdp) 22%,var(--paper));stop-opacity:.8"/><stop offset="1" style="stop-color:var(--paper);stop-opacity:0"/></radialGradient><radialGradient id="sheetF" cx=".5" cy=".5" r=".62"><stop offset=".4" style="stop-color:color-mix(in srgb,var(--dij) 20%,var(--paper));stop-opacity:.8"/><stop offset="1" style="stop-color:var(--paper);stop-opacity:0"/></radialGradient></defs>
+        <rect class="sheet" x="-400" y="-300" width="2800" height="1948"/>
         <g id="fx1"></g>
         <g id="routes"></g>
-        <circle class="bus" id="bus" r="13"/>
-        <circle class="bus" id="bus2" r="11" style="stroke:var(--dij)"/>
       </svg>
+      <div class="lay l1" id="fleet"></div>
       <svg class="lay l2" viewBox="0 0 2000 1348">
-        <rect class="sheet" width="2000" height="1348"/>
+        <rect class="sheet" x="-400" y="-300" width="2800" height="1948" style="fill:url(#sheetF)"/>
         <g id="fx2"></g>
         <g id="pins"></g>
       </svg>
@@ -210,8 +222,6 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   </div>
 </div>
 <canvas id="rain"></canvas>
-<div class="edge" id="eL"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M14 3 6 11l8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></div>
-<div class="edge" id="eR"><svg width="22" height="22" viewBox="0 0 22 22"><path d="m8 3 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></div>
 
 <section id="panel" aria-live="polite"></section>
 
@@ -231,13 +241,13 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 </template>
 
 <template id="s-sorun">
-  <p class="label">Sorun · Şirinyer → kampüs, 08:00</p>
+  <p class="label">Sorun · Kemer → kampüs, 17:30</p>
   <h2>Önemli olan ortalama değil, kötü gün</h2>
   <div class="row">
-    <div class="part"><p class="big">46 dk</p><p class="cap">ortalama gün</p></div>
-    <div class="part"><p class="big" style="color:var(--dij)">55 dk</p><p class="cap">her 10 günün en kötüsü</p></div>
+    <div class="part"><p class="big">79 dk</p><p class="cap">ortalama gün</p></div>
+    <div class="part"><p class="big" style="color:var(--dij)">105 dk</p><p class="cap">her 10 günün en kötüsü</p></div>
   </div>
-  <p class="part note hand">+9 dk = ilk ders kaçtı</p>
+  <p class="part note hand">+26 dk = ders kaçtı</p>
   <p class="src">klasik en kısa yol · 300 simüle gün</p>
 </template>
 
@@ -245,8 +255,8 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   <p class="label">Hedef</p>
   <h2>Kampüse iki kapıdan girilir</h2>
   <ul class="plain">
-    <li class="part"><b>Hukuk</b><span class="tag t-open">açık</span><span>ESHOT 304 burada iner</span></li>
-    <li class="part"><b>Üst / Doğu</b><span class="tag t-open">açık</span></li>
+    <li class="part"><b>Hukuk</b><span class="tag t-open">açık</span><span>otobüsler buradan girer, ilk durak Spor Salonu</span></li>
+    <li class="part"><b>2. kapı</b><span class="tag t-open">açık</span><span>çevreyoluna çıkar, otobüslerin son durağı yanında</span></li>
     <li class="part"><b>Batı</b><span class="tag t-shut">kapalı</span><span>metro inşaatı</span></li>
   </ul>
   <p class="part note hand">hangisi hızlıysa ajan onu seçiyor</p>
@@ -264,7 +274,7 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 
 <template id="s-mdp">
   <p class="label">Yöntem · Markov karar süreci</p>
-  <h2>Her kavşak bir karar</h2>
+  <h2>Her yol ayrımı bir karar</h2>
   <p><b>Durum:</b> konum + saat</p>
   <p class="part"><b>Eylem:</b> hangi yoldan devam</p>
   <p class="part"><b>Sonuç belirsiz:</b> trafik hafif ×0,85 ya da ağır ×1,4. Otobüste rötar ×2,5.</p>
@@ -273,48 +283,53 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 </template>
 
 <template id="s-kars">
-  <p class="label">Kozağaç → kampüs · 08:00</p>
+  <p class="label">Kemer → kampüs · 17:30</p>
   <h2>Aynı yolculuk, iki karar</h2>
-  <p class="part"><span class="sw d"></span><b>Dijkstra</b> · 300 günün 120’sinde geç</p>
-  <div class="part"><p><span class="sw"></span><b>MDP ajanı</b> · <span class="mark">hiç geç kalmadı</span></p>
-  <p class="note hand">rötarlı aktarmadan kaçtı</p></div>
+  <p class="part"><span class="sw d"></span><b>Dijkstra</b> · İZBAN ile Şirinyer, orada ESHOT 515’e aktarma · 300 günün 75’inde geç</p>
+  <div class="part"><p><span class="sw"></span><b>MDP ajanı</b> · 11 dk yürüyüp aktarmasız ESHOT 515 · <span class="mark">hiç geç kalmadı</span></p>
+  <p class="note hand">riskli aktarmadan kaçtı</p></div>
 </template>
 
 <template id="s-olcum">
-  <p class="label">Ölçüm</p>
+  <p class="label">Ölçüm · tek yolculuk: Kemer 17:30</p>
   <h2>Aynı 300 günü iki kez yaşattık</h2>
   <p>Aynı trafik, aynı rötarlar: fark yalnızca rotadan.</p>
-  <p class="part"><span class="sq d"></span>Dijkstra: <b>120 gün</b> geç</p>
+  <p class="part"><span class="sq d"></span>Dijkstra: <b>75 gün</b> geç</p>
   <p class="part"><span class="sq"></span>MDP ajanı: <b>0 gün</b></p>
-  <p class="src">her kare bir gün · Kozağaç 08:00</p>
+  <p class="src">her kare bir gün · Kemer 17:30</p>
 </template>
 
 <template id="s-sonuc">
-  <p class="label">Sonuç · toplu taşıma</p>
-  <h2>Geç kalma %20,6 azaldı</h2>
-  <p class="part"><span class="sq d"></span>Dijkstra · %23,4 gün geç</p>
-  <p class="part"><span class="sq"></span>MDP ajanı · %18,6 gün geç</p>
+  <p class="label">Sonuç · tüm toplu taşıma yolculukları</p>
+  <h2>Gecikme %34 azaldı</h2>
+  <p>Bu sefer tek yolculuk değil, 28 yolculuğun hepsi: her gün 28 yolculuk × 300 gün = toplam 8.400 yolculuk.</p>
+  <p class="part"><span class="sq d"></span>Dijkstra · yolculuk başına ortalama 1,02 dk gecikme</p>
+  <p class="part"><span class="sq"></span>MDP ajanı · 0,67 dk <span class="cap">(1,02 → 0,67: %34 daha az)</span></p>
   <div class="part row" style="margin-top:10px">
-    <div><p class="big" style="font-size:clamp(32px,2.8vw,44px)">1,02 → 0,61</p><p class="cap">dk ortalama gecikme</p></div>
-    <div><p class="big" style="font-size:clamp(32px,2.8vw,44px)">69,2 → 66,6</p><p class="cap">dk kötü gün</p></div>
+    <div><p class="big" style="font-size:clamp(26px,2.2vw,36px);white-space:nowrap">%25,1 → %23,7</p><p class="cap">geç kalınan yolculuk</p></div>
+    <div><p class="big" style="font-size:clamp(26px,2.2vw,36px);white-space:nowrap">69,8 → 67,3</p><p class="cap">dk kötü gün</p></div>
   </div>
-  <p class="src">28 yolculuk × 300 gün · %10 pay</p>
+  <p class="src">Kemer’deki 0 gün bu ortalamanın içinde · %10 pay</p>
 </template>
 
 <template id="s-bes">
   <p class="label">Kazanç nereden geliyor</p>
-  <h2>Beş yolculuk farkı yaratıyor</h2>
-  <p class="cap"><span class="sq d"></span>Dijkstra &nbsp; <span class="sq"></span>MDP · kötü gün süresi (dk)</p>
+  <h2>Farkı beş yolculuk yaratıyor</h2>
+  <p>28 yolculuk ölçtük: 14 başlangıç noktasından kampüse, 08:00 ve 17:30. İki yöntem yalnızca şu beşinde farklı rota seçiyor:</p>
+  <ul class="tight"><li>Buca Belediye 17:30</li><li>Kemer 08:00 ve 17:30</li><li>Karşıyaka 08:00 ve 17:30</li></ul>
+  <p class="cap"><span class="sq d"></span>Dijkstra &nbsp; <span class="sq"></span>MDP · sütun = kötü gün süresi (dk)</p>
   <p class="part" style="margin-top:10px">Kalan 23 yolculukta iki yöntem aynı rotayı seçiyor.</p>
   <p class="part note hand">aynı rota → aynı sonuç</p>
 </template>
 
 <template id="s-araba">
-  <p class="label">Sonuç · araba</p>
-  <h2>Yüzde büyük, dakika küçük</h2>
-  <div class="part"><p class="big">%23,2 → %14,0</p><p class="cap">geç kalınan gün · %5 pay</p></div>
-  <div class="part" style="margin-top:10px"><p>Ortalama süre farkı yalnızca <span class="mark">0,3 dk</span>.</p>
-  <p class="note hand">ana sonuç: toplu taşıma</p></div>
+  <p class="label">Ek · ana hedef toplu taşıma</p>
+  <h2>Aynı ajan arabada da çalışıyor</h2>
+  <p>Projenin hedefi toplu taşıma. Yöntem genel olduğu için Buca yol ağında araba için de denedik; fark küçük.</p>
+  <div class="part"><p class="big" style="font-size:clamp(34px,3.2vw,52px);white-space:nowrap">%23,2 → %14,0</p><p class="cap">geç kalınan yolculuk oranı · Dijkstra → MDP</p></div>
+  <div class="part" style="margin-top:10px"><p>Ama yolculuk ortalamada yalnızca <span class="mark">0,3 dk</span> kısalıyor (22,2 → 21,9 dk). Yola ayrılan süreye sadece %5 pay bıraktığımız için saniyelik farklar büyük bir yüzde gibi görünüyor.</p>
+  <p style="margin-top:8px">Ajanın asıl katkısı toplu taşımada: otobüs yolculuğunu daha güvenilir yapıyor. Güvenilir ve ucuz bir toplu taşıma, kişisel araç yerine otobüsü seçmek için bir sebep.</p>
+  <p class="note hand">toplu taşımayı teşvik eder</p></div>
 </template>
 
 <template id="s-demo">
@@ -325,7 +340,7 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
     <li>Saat, gün, hava, ulaşım türü</li>
     <li>Rotayı hesapla: ajan düz, Dijkstra kesikli</li>
   </ol>
-  <p class="src" id="demoLink">Canlı uygulama: <a href="https://tinaztepe-rota.streamlit.app" target="_blank" rel="noopener" style="color:var(--mdp);font-weight:600">tinaztepe-rota.streamlit.app</a></p>
+  <p class="src" id="demoLink"><a href="https://tinaztepe-rota.streamlit.app" target="_blank" rel="noopener" style="color:inherit">tinaztepe-rota.streamlit.app</a></p>
 </template>
 
 <template id="s-sinir">
@@ -333,7 +348,7 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   <h2>Sınırlar, sıradaki adımlar</h2>
   <div class="part"><p class="mini">Sınırlar</p>
   <ul class="tight">
-    <li>Araba testi yalnızca Buca ağında</li>
+    <li>Araba yalnızca ek, Buca ağında denendi; ajan asıl toplu taşımada kazandırıyor</li>
     <li>Korelasyon 0,6 bir varsayım</li>
     <li>Yağmur ve hafta sonu ölçülmedi</li>
   </ul></div>
@@ -362,12 +377,69 @@ const $ = s => document.querySelector(s);
 const NS = 'http://www.w3.org/2000/svg';
 
 // Harita
-$('#pMinor').setAttribute('d', M.minor);
-$('#pMid').setAttribute('d', M.mid); $('#pMidC').setAttribute('d', M.mid);
-$('#pMaj').setAttribute('d', M.major); $('#pMajC').setAttribute('d', M.major);
-const R = {sirM:M.routes.sirinyer.mdp, sirD:M.routes.sirinyer.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
+// Yol ağı bir kez tuvale çizilir: binlerce SVG yolunu her karede yeniden boyamak sunumu kasıyordu.
+// Kenarlar arka plana doğru yumuşakça kaybolur, haritanın sınırı görünmez.
+{
+  const cv = $('#roads'), [x0,y0,x1,y1] = M.bbox, PAD = 40, RES = .72, FADE = 420;
+  const W = x1-x0+2*PAD, H = y1-y0+2*PAD;
+  Object.assign(cv.style, {left:(x0-PAD)+'px', top:(y0-PAD)+'px', width:W+'px', height:H+'px'});
+  cv.width = Math.round(W*RES); cv.height = Math.round(H*RES);
+  const paths = {minor:new Path2D(M.minor), mid:new Path2D(M.mid), major:new Path2D(M.major), net:new Path2D(M.net||'')};
+  const probe = document.createElement('i'); probe.style.display='none'; document.body.appendChild(probe);
+  const col = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const draw = () => {
+    const c = cv.getContext('2d');
+    c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,cv.width,cv.height);
+    c.setTransform(RES,0,0,RES,(PAD-x0)*RES,(PAD-y0)*RES);
+    c.lineCap='round'; c.lineJoin='round';
+    for (const [p,v,w] of [['net','--mid',3],['minor','--minor',2],['mid','--midc',6],['mid','--mid',3.6],['major','--majc',10],['major','--maj',6.5]]) {
+      c.strokeStyle = col(v); c.lineWidth = w; c.stroke(paths[p]);
+    }
+    c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='destination-in';
+    const f = FADE*RES, cw = cv.width, ch = cv.height;
+    for (const [ax,ay,bx,by] of [[0,0,f,0],[cw,0,cw-f,0],[0,0,0,f],[0,ch,0,ch-f]]) {
+      const g = c.createLinearGradient(ax,ay,bx,by); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'#000');
+      c.fillStyle = g; c.fillRect(0,0,cw,ch);
+    }
+    c.globalCompositeOperation='source-over';
+  };
+  draw();
+  new MutationObserver(draw).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+}
+const R = {kemM:M.routes.kemer.mdp, kemD:M.routes.kemer.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
 const rEl = {};
-for (const [k,d] of Object.entries(R)) {
+// Sağdan akan trafik: gidiş rotaları sağ şeritte. Otobüsler son duraktan karşı şeritten geri döner;
+// dönüş yolu soluk ince çizgiyle gösterilir. MDP ve Dijkstra farklı şeritlerde, üst üste binmez.
+const LANE = {kemM:10, kozM:10, kemD:26, kozD:26, carM:10, carD:26};
+const RETURN = new Set(['kemM','kozM','kemD','kozD']);
+function lanePts(d, off){
+  const tmp = document.createElementNS(NS,'path'); tmp.setAttribute('d', d); $('#routes').appendChild(tmp);
+  const L = tmp.getTotalLength(), pts = [];
+  for (let l=0; l<=L; l+=6) {
+    const a = tmp.getPointAtLength(Math.max(0,l-18)), b = tmp.getPointAtLength(Math.min(L,l+18)), q = tmp.getPointAtLength(l);
+    const dx=b.x-a.x, dy=b.y-a.y, n=Math.hypot(dx,dy)||1;
+    pts.push([q.x - dy/n*off, q.y + dx/n*off]);
+  }
+  tmp.remove(); return pts;
+}
+const ptsD = pts => 'M' + pts.map(([x,y])=>x.toFixed(1)+' '+y.toFixed(1)).join(' ');
+const loopEl = {};
+for (const [k,d0] of Object.entries(R)) {
+  const fwd = lanePts(d0, LANE[k]), d = ptsD(fwd);
+  if (RETURN.has(k)) {
+    const back = lanePts(d0, -LANE[k]).reverse();
+    const r = document.createElementNS(NS,'path');
+    r.setAttribute('d', ptsD(back)); r.setAttribute('class','rt ret '+(k.endsWith('M')?'m':'d'));
+    $('#routes').appendChild(r); rEl[k+'R'] = r; r._len = r.getTotalLength();
+    r.style.strokeDasharray = r._len; r.style.strokeDashoffset = r._len;
+    // otobüs döngüsü: hattın gerçek GTFS güzergâhı başlangıç noktasının ötesinden gelir, son duraktan döner,
+    // başlangıcı geçip yoluna devam eder (Kemer/Kozağaç son durak değil). Yürüyüş kısmında otobüs yok.
+    const bd = (M.bus && M.bus[k]) || d0;
+    const lp = document.createElementNS(NS,'path');
+    lp.setAttribute('d', ptsD(lanePts(bd, LANE[k])) + ' L' + ptsD(lanePts(bd, -LANE[k]).reverse()).slice(1)); lp.setAttribute('fill','none');
+    $('#routes').appendChild(lp); lp._len = lp.getTotalLength(); loopEl[k] = lp;
+  }
   const p = document.createElementNS(NS,'path');
   p.setAttribute('d', d); p.setAttribute('class','rt '+(k.endsWith('M')?'m':'d'));
   $('#routes').appendChild(p); rEl[k]=p;
@@ -425,54 +497,56 @@ function svgFx(layer, tag, attrs, s, k=0, text){
 }
 const C = {mdp:'var(--mdp)', dij:'var(--dij)', ink:'var(--ink)'};
 const [hx,hy] = M.gates.hukuk, [ux,uy] = M.gates.ust, [bx_,by_] = M.closed.bati;
-const [sx0,sy0] = M.places['Şirinyer'], [kx0,ky0] = M.places['Kozağaç'];
+const [sx0,sy0] = M.places['Kemer'], [kx0,ky0] = M.places['Kozağaç'];
 
-// Sorun: Şirinyer’den çıkış, kapıda iki ayrı varış saati, kötü günde trafik
-bb(sx0, sy0, '<small>hafta içi</small>08:00 Şirinyer', {s:'sorun', size:22});
-bb(hx, hy, '<small>ortalama gün</small><span class="n">08:46</span>', {s:'sorun', k:1, size:24, c:C.mdp});
-bb(hx+120, hy+30, '<small>kötü gün</small><span class="n" style="color:var(--dij)">08:55</span>', {s:'sorun', k:2, size:24, c:C.dij, stem:4.2});
-svgFx(2, 'path', {d:R.sirD, class:'traffic'}, 'sorun', 2);
+// Sorun: Kemer’den çıkış, kapıda iki ayrı varış saati, kötü günde trafik
+bb(sx0, sy0, '<small>hafta içi</small>17:30 Kemer', {s:'sorun', size:34});
+bb(hx, hy, '<small>ortalama gün</small><span class="n">18:49</span>', {s:'sorun', k:1, size:34, c:C.mdp});
+bb(hx+120, hy+30, '<small>kötü gün</small><span class="n" style="color:var(--dij)">19:15</span>', {s:'sorun', k:2, size:34, c:C.dij, stem:4.2});
+svgFx(2, 'path', {d:R.kemD, class:'traffic'}, 'sorun', 2);
 
 // Kapılar
 bb(hx, hy, 'Hukuk kapısı <span class="tag t-open">açık</span>', {s:'kapi', k:1, size:13});
-bb(ux, uy, 'Üst kapı <span class="tag t-open">açık</span>', {s:'kapi', k:2, size:13});
+bb(ux, uy, '2. kapı (Üst) <span class="tag t-open">açık</span><small>çevreyoluna çıkar · otobüslerin son durağı yanında</small>', {s:'kapi', k:2, size:13});
 bb(bx_, by_, 'Batı kapısı <span class="tag t-shut">kapalı</span><small>metro inşaatı · 412 iptal</small>', {s:'kapi', k:3, size:13, c:C.dij});
 svgFx(2, 'path', {d:`M${bx_-26} ${by_-26}l52 52M${bx_+26} ${by_-26}l-52 52`, stroke:'var(--dij)', 'stroke-width':9, 'stroke-linecap':'round'}, 'kapi', 3);
 
 // Veri: üç katman, her tıklamada biri havaya kalkar
-svgFx(0, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 1, 'Yol ağı <tspan dx="14">OpenStreetMap · OSMnx</tspan>');
-svgFx(1, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 2, 'Toplu taşıma <tspan dx="14">ESHOT · İZBAN · Metro · Tramvay</tspan>');
-svgFx(2, 'text', {x:70, y:1290, class:'laylab'}, 'veri', 3, 'Trafik <tspan dx="14">İZUM · 72.967 ölçüm</tspan>');
+// Katman adları ekrana dönük etiketler: düz durur, katmanla birlikte yükselir.
+bb(1080, 1180, '1 · Yol ağı<small>OpenStreetMap · OSMnx</small>', {s:'veri', k:1, size:72, stem:.6, c:C.ink}).classList.add('lz0');
+bb(1500, 1180, '2 · Toplu taşıma<small>ESHOT · İZBAN · Metro · Tramvay</small>', {s:'veri', k:2, size:72, stem:.6, c:C.mdp}).classList.add('lz1');
+bb(1820, 1180, '3 · Trafik<small>İZUM · 72.967 ölçüm</small>', {s:'veri', k:3, size:72, stem:.6, c:C.dij}).classList.add('lz2');
 svgFx(2, 'path', {d:M.major, class:'traffic'}, 'veri', 3);
 
-// MDP: araba rotasının iki yola ayrıldığı kavşak = karar anı
+// MDP: Kemer toplu taşıma rotalarının ayrıldığı nokta = karar anı
 const sample = (k, step=6) => { const p=rEl[k], n=Math.ceil(p._len/step); return Array.from({length:n+1},(_,i)=>{const q=p.getPointAtLength(Math.min(p._len,i*step)); return [q.x,q.y,i*step];}); };
-const SM = sample('carM'), SD = sample('carD');
+const SM = sample('kemM'), SD = sample('kemD');
 const near = (pt, arr) => Math.min(...arr.map(q=>Math.hypot(q[0]-pt[0], q[1]-pt[1])));
 let dvi = SM.findIndex(pt => near(pt, SD) > 14);
-if (dvi < 1) dvi = Math.floor(SM.length*.3);
+if (dvi < 0) dvi = 0;
 const DV = SM[Math.max(0, dvi-2)];
 const dvD = SD.reduce((b,q)=>Math.hypot(q[0]-DV[0],q[1]-DV[1]) < Math.hypot(b[0]-DV[0],b[1]-DV[1]) ? q : b);
-const onM = rEl.carM.getPointAtLength(Math.min(rEl.carM._len, DV[2]+260));
-const onD = rEl.carD.getPointAtLength(Math.min(rEl.carD._len, dvD[2]+260));
-bb(DV[0], DV[1], '<small>durum</small>kavşak · 08:05', {s:'mdp', size:15, stem:2.2});
-bb(onM.x, onM.y, '<small>eylem</small>A yolu', {s:'mdp', k:1, size:14, c:C.mdp});
-bb(onD.x, onD.y, '<small>eylem</small>B yolu', {s:'mdp', k:1, size:14, c:C.dij, d:.15});
-bb(onM.x, onM.y, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:14, stem:6.6});
-bb(onD.x, onD.y, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:14, stem:6.6, d:.15});
+const onM = rEl.kemM.getPointAtLength(Math.min(rEl.kemM._len, DV[2]+200));
+const onD = rEl.kemD.getPointAtLength(Math.min(rEl.kemD._len, dvD[2]+520));
+bb(DV[0], DV[1], '<small>durum</small>Kemer · 17:30', {s:'mdp', size:15, stem:2.2});
+bb(onM.x, onM.y, '<small>eylem</small>yürü, ESHOT 515', {s:'mdp', k:1, size:14, c:C.mdp});
+bb(onD.x, onD.y, '<small>eylem</small>İZBAN, sonra aktarma', {s:'mdp', k:1, size:14, c:C.dij, d:.15});
+bb(onM.x, onM.y, '<span style="color:var(--mdp)">aktarmasız</span><br><span style="color:var(--dij)">trafik ×1,4</span>', {s:'mdp', k:2, size:14, stem:6.6});
+bb(onD.x, onD.y, '<span style="color:var(--mdp)">aktarma tutar</span><br><span style="color:var(--dij)">rötar ×2,5</span>', {s:'mdp', k:2, size:14, stem:6.6, d:.15});
 { // Value Iteration: kampüsten geriye doğru yayılan "kalan beklenen süre" (temsili)
-  const L = rEl.carM._len, from = DV[2]/L;
-  for (let i=0;i<5;i++){
-    const f = 1 - (i+.5)*(1-from)/5, [x,y] = at('carM', f);
-    bb(x, y, `V ≈ ${Math.max(1,Math.round(22*(1-f)))} dk`, {s:'mdp', k:3, size:13, stem:1.2, c:C.mdp, d:.12+i*.28});
+  const L = rEl.kemM._len, from = DV[2]/L;
+  for (let i=0;i<3;i++){
+    const f = 1 - (i+.5)*(1-from)/3, [x,y] = at('kemM', f);
+    bb(x, y, `V ≈ ${Math.max(1,Math.round(74*(1-f)))} dk`, {s:'mdp', k:3, size:13, stem:1.2, c:C.mdp, d:.12+i*.28});
   }
 }
 
 // Karşılaştırma: iki rotanın ortasında sonuç etiketleri
-{ const [dx,dy]=at('kozD',.42), [mx,my]=at('kozM',.5);
-  bb(kx0-40, ky0+30, '08:00 çıkış', {s:'kars', size:16});
-  bb(dx, dy, '<small>Dijkstra</small><span class="n">37,4</span> dk · kötü gün 46,4', {s:'kars', k:1, size:18, c:C.dij});
-  bb(mx, my, '<small>MDP ajanı · ESHOT 465</small><span class="n">36,7</span> dk · kötü gün 40,3', {s:'kars', k:2, size:18, c:C.mdp}); }
+{ const [dx,dy]=at('kemD',.09), [mx,my]=at('kemM',.17);
+  bb(sx0, sy0, '17:30 çıkış', {s:'kars', size:26});
+  bb(...M.places['Şirinyer İZBAN'], '<small>aktarma</small>İZBAN → ESHOT 515', {s:'kars', k:1, size:24, c:C.dij, stem:2.4});
+  bb(dx, dy, '<small>Dijkstra · İZBAN + 515</small><span class="n">79,3</span> dk · kötü gün 104,7', {s:'kars', k:1, size:28, c:C.dij});
+  bb(mx, my, '<small>MDP ajanı · ESHOT 515</small><span class="n">74,0</span> dk · kötü gün 82,3', {s:'kars', k:2, size:28, c:C.mdp}); }
 
 // Ölçüm: her kare bir gün; geç kalınan günler yükselir
 function grid(x, y, s, a, lateSet, mdp){
@@ -482,48 +556,47 @@ function grid(x, y, s, a, lateSet, mdp){
     h += `<div class="tl${lateSet && lateSet.has(i)?' late':''}" style="left:${c*16}px;top:${r*16}px;--i:${i}">${lateSet && lateSet.has(i)?'<b></b>':''}</div>`; }
   g.innerHTML = h; objs.appendChild(g); return reg(g, s, 0, a);
 }
-{ const late=new Set(); let seed=7; while(late.size<120){ seed=(seed*16807)%2147483647; late.add(seed%300); }
-  grid(880, 300, 'olcum', 1, late, false);
-  grid(1300, 300, 'olcum', 2, null, true);
-  bb(1036, 560, 'Dijkstra', {s:'olcum', size:20, stem:.4, c:C.dij});
-  bb(1456, 560, 'MDP ajanı', {s:'olcum', size:20, stem:.4, c:C.mdp});
-  bb(1036, 420, '<span class="n" style="color:var(--dij)">120</span> gün geç', {s:'olcum', k:1, size:22, z:60, c:C.dij, d:.7});
-  bb(1456, 420, '<span class="n" style="color:var(--mdp)">0</span> gün geç', {s:'olcum', k:2, size:22, z:20, c:C.mdp, d:.4}); }
+{ const late=new Set(); let seed=7; while(late.size<75){ seed=(seed*16807)%2147483647; late.add(seed%300); }
+  grid(880, 980, 'olcum', 1, late, false);
+  grid(1230, 980, 'olcum', 2, null, true);
+  bb(1210, 1300, 'Aynı 300 gün, her kare bir gün<small>geç kalınan gün yükselir ve renklenir</small>', {s:'olcum', size:20, stem:.4, c:C.ink});
+  bb(1036, 1240, 'Dijkstra', {s:'olcum', size:20, stem:.4, c:C.dij});
+  bb(1386, 1240, 'MDP ajanı', {s:'olcum', size:20, stem:.4, c:C.mdp});
+  bb(1036, 1100, '<span class="n" style="color:var(--dij)">75</span> gün geç', {s:'olcum', k:1, size:22, z:60, c:C.dij, d:.7});
+  bb(1386, 1100, '<span class="n" style="color:var(--mdp)">0</span> gün geç', {s:'olcum', k:2, size:22, z:20, c:C.mdp, d:.4}); }
 
-// Sonuç: kampüsün yanında iki sütun, yükseklik = geç kalınan gün oranı
-{ const X=1470, Y=600, H=11;
-  box(X, Y, 80, 80, 23.4*H, C.dij, {s:'sonuc', k:1});
-  box(X+130, Y, 80, 80, 18.6*H, C.mdp, {s:'sonuc', k:2});
-  bb(X+40, Y+40, '<span class="n">%23,4</span>', {s:'sonuc', k:1, size:24, z:23.4*H, stem:.6, c:C.dij, d:.9});
-  bb(X+170, Y+40, '<span class="n">%18,6</span>', {s:'sonuc', k:2, size:24, z:18.6*H, stem:.6, c:C.mdp, d:.9});
+// Sonuç: kampüsün yanında iki sütun, yükseklik = yolculuk başına ortalama gecikme
+{ const X=1470, Y=600, H=250;
+  box(X, Y, 80, 80, 1.02*H, C.dij, {s:'sonuc', k:1});
+  box(X+130, Y, 80, 80, 0.67*H, C.mdp, {s:'sonuc', k:2});
+  bb(X+40, Y+40, '<span class="n">1,02</span> dk', {s:'sonuc', k:1, size:24, z:1.02*H, stem:.6, c:C.dij, d:.9});
+  bb(X+170, Y+40, '<span class="n">0,67</span> dk', {s:'sonuc', k:2, size:24, z:0.67*H, stem:.6, c:C.mdp, d:.9});
   bb(X+40, Y+120, 'Dijkstra', {s:'sonuc', k:1, size:18, stem:.3, flat:1});
   bb(X+170, Y+120, 'MDP ajanı', {s:'sonuc', k:2, size:18, stem:.3, flat:1});
-  bb(X+105, Y+40, '<small>ortalama gecikme</small>1,02 → <b style="color:var(--mdp)">0,61</b> dk', {s:'sonuc', k:3, size:18, z:23.4*H+90, c:C.mdp}); }
+  bb(X+105, Y+40, '<small>geç kalınan yolculuk</small>%25,1 → <b style="color:var(--mdp)">%23,7</b>', {s:'sonuc', k:3, size:18, z:1.02*H+30, c:C.mdp}); }
 
 // Beş yolculuk: kötü gün (P90) süresi, dakika başına 2,2 px
-{ const T=[['Kozağaç','08:00',40.3,46.4],['Şirinyer','08:00',50.2,55.3],['Kemer','17:30',82.4,104.8],['Karşıyaka','08:00',119.2,132.2],['Karşıyaka','17:30',118.7,144.7]];
+{ const T=[['Buca Belediye','17:30',44.8,48.1],['Kemer','08:00',84.9,92.2],['Kemer','17:30',82.3,104.7],['Karşıyaka','08:00',120.0,131.8],['Karşıyaka','17:30',118.2,144.3]];
   const H=2.2, Y=560;
   T.forEach(([n,t,m,d],i)=>{ const X=860+i*150;
     box(X, Y, 48, 48, d*H, C.dij, {s:'bes', d:i*.12});
     box(X+58, Y, 48, 48, m*H, C.mdp, {s:'bes', d:i*.12+.06});
-    bb(X+24, Y+24, String(d).replace('.',','), {s:'bes', size:16, z:d*H, stem:.4, c:C.dij, d:1+i*.12});
-    bb(X+82, Y+24, String(m).replace('.',','), {s:'bes', size:16, z:m*H, stem:.4, c:C.mdp, d:1.05+i*.12});
-    bb(X+53, Y+120, `${n}<small>${t}</small>`, {s:'bes', size:17, stem:.2, flat:1});
+    bb(X+24, Y+24, d.toFixed(1).replace('.',','), {s:'bes', size:16, z:d*H, stem:.4, c:C.dij, d:1+i*.12});
+    bb(X+82, Y+24, m.toFixed(1).replace('.',','), {s:'bes', size:16, z:m*H, stem:.4, c:C.mdp, d:1.05+i*.12});
+    bb(X+53, Y+120, `${n}<small>${t} çıkış</small>`, {s:'bes', size:19, stem:.2, flat:1});
   });
-  // kalan 23 yolculuk: iki yöntem aynı, sütunlar eşit (yalnızca işaret, yükseklik yok)
-  for (let i=0;i<23;i++){ const X=860+(i%12)*58, Yr=Y+210+Math.floor(i/12)*58;
-    box(X, Yr, 22, 22, 6, 'var(--tile)', {s:'bes', k:1, d:i*.03}); box(X+24, Yr, 22, 22, 6, 'var(--tile)', {s:'bes', k:1, d:i*.03}); }
-  bb(1210, Y+330, '23 yolculuk: aynı rota, aynı sonuç', {s:'bes', k:1, size:18, stem:.6, d:.6}); }
+  }
 
 // Araba: iki rota, kötü günde Dijkstra’nın yolunda trafik
 { const [dx,dy]=at('carD',.55), [mx,my]=at('carM',.45);
-  bb(dx, dy, '<small>Dijkstra</small><span class="n">%23,2</span> gün geç', {s:'araba', k:1, size:18, c:C.dij});
-  bb(mx, my, '<small>MDP ajanı</small><span class="n">%14,0</span> gün geç', {s:'araba', k:1, size:18, c:C.mdp, d:.2});
+  bb(dx, dy, '<small>Dijkstra</small><span class="n">%23,2</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.dij});
+  bb(mx, my, '<small>MDP ajanı</small><span class="n">%14,0</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.mdp, d:.2});
   bb(hx+40, hy+20, '<small>ortalama süre</small>22,2 → 21,9 dk', {s:'araba', k:2, size:18, stem:3});
   svgFx(2, 'path', {d:R.carD, class:'traffic'}, 'araba', 2); }
 
 // Demo
-bb(hx, hy, 'buraya varıyoruz', {s:'demo', size:14, c:C.mdp});
+bb(...M.stops304['Spor Salonu'], 'Spor Salonu<small>kampüste ilk durak</small>', {s:'demo', size:13, c:C.mdp});
+bb(...M.stops304['Son durak'], 'son durak<small>2. kapı yanında</small>', {s:'demo', size:14, c:C.mdp});
 
 // Sınırlar: test yalnızca Buca kutusunda; dışı ve yağmur bilinmiyor
 svgFx(2, 'rect', {x:8, y:8, width:1984, height:1332, class:'bound'}, 'sinir', 1);
@@ -534,46 +607,58 @@ bb(1000, -470, 'sırada: tam İzmir ağı', {s:'sinir', k:2, size:46, stem:.5, c
 // ---- Sahneler ----
 // cam: x,y haritadaki odak (px), s yakınlık, rx eğim, rz dönüş
 const scenes = [
-  {t:'kapak', name:'Kalkış',        parts:0, cam:{x:620,y:600,s:.66,rx:54,rz:-16}, routes:['sirM'], cover:1},
-  {t:'sorun', name:'Sorun',         parts:3, cam:{x:940,y:570,s:.7,rx:50,rz:-6}, routes:['sirD']},
-  {t:'kapi',  name:'Kapılar',       parts:4, cam:{x:1480,y:790,s:1.6,rx:54,rz:6}, routes:[[],[],[],[],['sirM','kozM']], gates:1},
-  {t:'veri',  name:'Veri',          parts:3, cam:{x:1000,y:760,s:.5,rx:62,rz:-28}, routes:[[],[],['sirM','kozM'],['sirM','kozM']]},
-  {t:'mdp',   name:'MDP',           parts:3, cam:{x:DV[0]+300,y:DV[1]+120,s:1.35,rx:56,rz:4}, routes:['carM','carD'], nobus:1},
-  {t:'kars',  name:'Karşılaştırma', parts:2, cam:{x:1100,y:690,s:1.05,rx:48,rz:-6}, routes:[[],['kozD'],['kozD','kozM']]},
-  {t:'olcum', name:'Ölçüm',         parts:2, cam:{x:1140,y:470,s:1.2,rx:56,rz:0}, routes:['kozD','kozM']},
-  {t:'sonuc', name:'Sonuç',         parts:3, cam:{x:1580,y:640,s:1.15,rx:62,rz:-10}, routes:['sirM','kozM']},
-  {t:'bes',   name:'Beş yolculuk',  parts:2, cam:{x:1200,y:640,s:.9,rx:60,rz:-4}, routes:[]},
-  {t:'araba', name:'Araba',         parts:2, cam:{x:900,y:560,s:.9,rx:50,rz:-14}, routes:['carD','carM']},
-  {t:'demo',  name:'Demo',          parts:0, cam:{x:1540,y:830,s:1.7,rx:34,rz:0}, routes:['sirM','kozM'], gates:1},
-  {t:'sinir', name:'Sınırlar',      parts:2, cam:{x:1000,y:674,s:.4,rx:52,rz:10}, routes:[], rain:1},
-  {t:'son',   name:'Varış',         parts:0, cam:{x:620,y:600,s:.62,rx:52,rz:-376}, routes:['sirM','kozM','carM'], cover:1},
+  {t:'kapak', name:'Kalkış',        parts:0, cam:{x:620,y:600,s:.66,rx:64,rz:-16}, routes:['kemM'], cover:1},
+  {t:'sorun', name:'Sorun',         parts:3, cam:{x:1000,y:250,s:.5,rx:58,rz:-6}, routes:['kemD']},
+  {t:'kapi',  name:'Kapılar',       parts:4, cam:{x:1480,y:790,s:1.6,rx:64,rz:6}, routes:[[],[],[],[],['kemM','kozM']], gates:1},
+  {t:'veri',  name:'Veri',          parts:3, cam:{x:1300,y:760,s:.36,rx:70,rz:-14}, routes:[[],[],['kemM','kozM'],['kemM','kozM']]},
+  {t:'mdp',   name:'MDP',           parts:3, cam:{x:DV[0]+120,y:DV[1]+330,s:1.25,rx:60,rz:4}, routes:['kemM','kemD'], nobus:1},
+  {t:'kars',  name:'Karşılaştırma', parts:2, cam:{x:900,y:240,s:.5,rx:56,rz:-8}, routes:[[],['kemD'],['kemD','kemM']]},
+  {t:'olcum', name:'Ölçüm',         parts:2, cam:{x:1215,y:1110,s:1.15,rx:52,rz:0}, routes:['kemD','kemM']},
+  {t:'sonuc', name:'Sonuç',         parts:3, cam:{x:1580,y:590,s:1.15,rx:70,rz:-10}, routes:['kemM','kozM']},
+  {t:'bes',   name:'Beş yolculuk',  parts:2, cam:{x:1200,y:640,s:.9,rx:70,rz:-4}, routes:['kozM','kemM']},
+  {t:'demo',  name:'Demo',          parts:0, cam:{x:1540,y:830,s:1.7,rx:52,rz:0}, routes:['kemM','kozM'], gates:1},
+  {t:'sinir', name:'Sınırlar',      parts:2, cam:{x:1000,y:674,s:.4,rx:62,rz:10}, routes:[], rain:1},
+  {t:'son',   name:'Varış',         parts:0, cam:{x:620,y:600,s:.62,rx:62,rz:-376}, routes:['kemM','kozM'], cover:1},
 ];
 const steps = [];
 scenes.forEach((sc,i)=>{ for(let k=0;k<=sc.parts;k++) steps.push([i,k]); });
 
 // Rotaları göster/gizle, çizerek getir
-let busPaths=[], bus2Paths=[];
 function showRoutes(list, nobus){
   for (const [k,p] of Object.entries(rEl)) {
-    const on = list.includes(k);
+    const on = list.includes(k) || (k.endsWith('R') && list.includes(k.slice(0,-1)));
     if (on && !p.classList.contains('on')) {
       p.style.transition='none'; p.style.strokeDasharray=p._len; p.style.strokeDashoffset=p._len;
       p.getBoundingClientRect();
       p.classList.add('on');
       p.style.transition='stroke-dashoffset 1.8s cubic-bezier(.65,.02,.2,1) .5s, opacity .6s';
       p.style.strokeDashoffset=0;
-      if (k.endsWith('D')) setTimeout(()=>{ if(p.classList.contains('on')){p.style.transition='opacity .6s';p.style.strokeDasharray='16 12';p.style.strokeDashoffset=0;} }, 2400);
+      if (k.endsWith('D') || k==='kemDR' || k==='kozDR') setTimeout(()=>{ if(p.classList.contains('on')){p.style.transition='opacity .6s';p.style.strokeDasharray='16 12';p.style.strokeDashoffset=0;} }, 2400);
     } else if (!on) p.classList.remove('on');
   }
-  busPaths = nobus ? [] : list.filter(k=>k.endsWith('M')).map(k=>rEl[k]);
-  bus2Paths = nobus ? [] : list.filter(k=>k.endsWith('D')).map(k=>rEl[k]);
+  setFleet(nobus ? [] : list);
 }
 
 const map = $('#map'), world = $('#world');
 function camera(c){
-  map.style.transform = `rotateX(${c.rx}deg) rotateZ(${c.rz}deg) scale(${c.s}) translate(${-c.x}px,${-c.y}px)`;
+  // scale3d: yükseklikler de ölçeklenir, ekrana dönük etiketler basık/ince görünmez
+  map.style.transform = `rotateX(${c.rx}deg) rotateZ(${c.rz}deg) scale3d(${c.s},${c.s},${c.s}) translate(${-c.x}px,${-c.y}px)`;
+  map.style.setProperty('--s', c.s);
   map.style.setProperty('--rz', c.rz); map.style.setProperty('--rx', c.rx);
 }
+
+// Harita, açıklama kartının sağında kalan boş alana ortalanır ve ekran küçükse küçülür
+function fitWorld(){
+  const st = document.getElementById('stage');
+  if (innerWidth <= 760){ world.style.left=''; world.style.transform=''; st.style.perspectiveOrigin=''; return; }
+  const pr = Math.min(Math.max(16, innerWidth*.035), 64) + Math.min(440, innerWidth*.36);
+  const free = innerWidth - pr, cx = pr + free/2;
+  const k = Math.min(1, free/900, innerHeight/800);
+  world.style.left = cx+'px';
+  world.style.transform = `scale3d(${k},${k},${k})`;
+  st.style.perspectiveOrigin = `${cx}px 30%`;
+}
+fitWorld(); addEventListener('resize', fitWorld);
 
 // Adım değişimi
 const panel = $('#panel');
@@ -608,6 +693,7 @@ function render(i){
   b.toggle('up1', sc.t==='veri' && k>=2);
   b.toggle('up2', sc.t==='veri' && k>=3);
   b.toggle('gates', !!sc.gates);
+  b.toggle('veri', sc.t==='veri');
   b.toggle('rain', !!sc.rain && k>=1);
   stopsEl.querySelectorAll('button').forEach((bt,n)=>{ bt.classList.toggle('done', n<si); bt.classList.toggle('now', n===si); bt.setAttribute('aria-current', n===si?'step':'false'); });
   $('#fill').style.width = (si/(scenes.length-1)*100)+'%';
@@ -627,11 +713,9 @@ document.addEventListener('click', e => {
   if (e.target.closest('a,button,#tools,#line')) return;
   side(e.clientX) < 0 ? prev() : next();
 });
-let tx=0, ty=0, ax=0, ay=0;
 document.addEventListener('pointermove', e => {
   stage.classList.toggle('back', side(e.clientX) < 0);
   panel.style.cursor = side(e.clientX) < 0 ? 'w-resize' : 'e-resize';
-  tx = (e.clientX/innerWidth-.5); ty = (e.clientY/innerHeight-.5);
 });
 document.addEventListener('keydown', e => {
   if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); next(); }
@@ -647,28 +731,67 @@ $('#fs').addEventListener('click', e => { e.stopPropagation(); toggleFs(); });
 
 // Canlı arka plan: imleçle hafif 3B eğilme, rotada ilerleyen otobüs, sınır sahnesinde yağmur
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const bus=$('#bus'), bus2=$('#bus2'), rain=$('#rain'), rc=rain.getContext('2d');
-const drops = Array.from({length:160},()=>({x:Math.random(), y:Math.random(), v:.6+Math.random()*.7}));
-function place(el, paths, speed, t){
-  if (!paths.length || !paths[0].classList.contains('on')) { el.classList.remove('on'); return; }
-  const p = paths[Math.floor(t*speed) % paths.length] || paths[0];
-  const pt = p.getPointAtLength(((t*speed) % 1)*p._len);
-  el.setAttribute('cx', pt.x); el.setAttribute('cy', pt.y); el.classList.add('on');
+const rain=$('#rain'), rc=rain.getContext('2d');
+// Sınırlar durağında yavaş yağan kar (göz yormaz)
+const drops = Array.from({length:110},()=>({x:Math.random(), y:Math.random(), v:.025+Math.random()*.035, r:.6+Math.random()*1.4, ph:Math.random()*6.3}));
+// Araç filosu: görünen her rotada ilerleyen küçük 3B otobüsler (araba sahnelerinde arabalar).
+// Yalnızca transform değişir; harita yeniden çizilmez.
+const fleetEl = $('#fleet'), fleet = [];
+function makeVeh(car){
+  // Kutu değil, otobüs: camlı yanlar, tekerlekler, ön cam ve farlar, tavanda klima kutusu.
+  const L = car?40:74, W = car?20:24, H = car?16:24, v = document.createElement('div');
+  v.className = 'veh'+(car?' car':'');
+  v.innerHTML =
+    `<i class="sh" style="left:${-L/2+3}px;top:${-W/2+5}px;width:${L+4}px;height:${W}px"></i>`+
+    `<i class="sdA" style="left:${-L/2}px;top:${-W/2-H}px;width:${L}px;height:${H}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`+
+    `<i class="sdB" style="left:${-L/2}px;top:${W/2}px;width:${L}px;height:${H}px;transform-origin:50% 0;transform:rotateX(90deg)"></i>`+
+    `<i class="bk" style="left:${-L/2-H}px;top:${-W/2}px;width:${H}px;height:${W}px;transform-origin:100% 50%;transform:rotateY(90deg)"></i>`+
+    `<i class="fr" style="left:${L/2}px;top:${-W/2}px;width:${H}px;height:${W}px;transform-origin:0 50%;transform:rotateY(-90deg)"></i>`+
+    `<i class="tp" style="left:${-L/2}px;top:${-W/2}px;width:${L}px;height:${W}px;transform:translateZ(${H}px)"></i>`;
+  fleetEl.appendChild(v); return v;
 }
-let t0 = performance.now(), last = t0;
+function setFleet(list){
+  const want = [];
+  list.forEach((k,ri)=>{ const car = k.startsWith('car'), n = car ? 1 : 2;
+    for (let j=0;j<n;j++) want.push({k, car, ph:j/n + ri*.23}); });  // rotalar arası faz farkı: otobüsler üst üste binmez
+  while (fleet.length < want.length) fleet.push({el:null});
+  fleet.forEach((f,i)=>{
+    const w = want[i];
+    if (!w) { if (f.el) f.el.classList.remove('on'); f.p = null; return; }
+    if (!f.el || f.car !== w.car) { if (f.el) f.el.remove(); f.el = makeVeh(w.car); }
+    Object.assign(f, {p:loopEl[w.k] || rEl[w.k], vis:rEl[w.k], car:w.car, ph:w.ph, ang:null});
+    f.el.style.setProperty('--c', w.k.endsWith('M') ? 'var(--mdp)' : 'var(--dij)');
+  });
+}
+function moveFleet(t){
+  for (const f of fleet) {
+    if (!f.p) continue;
+    if (!f.vis.classList.contains('on')) { f.el.classList.remove('on'); continue; }
+    const L = f.p._len, sp = f.car ? 170 : 120, d = ((t*sp/L + f.ph) % 1) * L;
+    const a = f.p.getPointAtLength(d), p0 = f.p.getPointAtLength(Math.max(0, d-14)), p1 = f.p.getPointAtLength(Math.min(L, d+14));
+    // yön, ileri-geri noktalardan ve yumuşatılarak: köşelerde ani dönüş/titreme olmaz
+    let ang = Math.atan2(p1.y-p0.y, p1.x-p0.x);
+    if (f.ang != null && d > f.lastD) { let da = ang - f.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); ang = f.ang + da*.18; }
+    f.ang = ang; f.lastD = d;
+    f.el.style.transform = `translate3d(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px,3px) rotate(${ang.toFixed(3)}rad)`;
+    // başlangıç noktası (ör. Kozağaç) son durak değil: otobüs orada dönmez, yoluna devam ediyormuş gibi silinir/belirir
+    f.el.style.setProperty('--fo', Math.max(0, Math.min(1, d/90, (L-d)/90)).toFixed(2));
+    f.el.classList.add('on');
+  }
+}
+// Yalnızca küçük öğeler hareket eder (otobüs noktaları, yağmur); harita her karede yeniden çizilmez.
+let t0 = performance.now(), last = t0, rw = 0, rh = 0, rcol = '';
 function tick(now){
   const dt = Math.min(.05, (now-last)/1000); last = now;
-  ax += (tx-ax)*.05; ay += (ty-ay)*.05;
-  const drift = reduce ? 0 : Math.sin((now-t0)/5200)*1.2;
-  world.style.transform = `rotateX(${(-ay*5).toFixed(2)}deg) rotateY(${(ax*7+drift).toFixed(2)}deg)`;
-  if (!reduce) { const t=(now-t0)/1000; place(bus, busPaths, 1/14, t); place(bus2, bus2Paths, 1/16, t+4); }
+  moveFleet(reduce ? 4 : (now-t0)/1000);
   if (document.body.classList.contains('rain') && !reduce) {
-    const W = rain.width = innerWidth, H = rain.height = innerHeight;
-    rc.strokeStyle = getComputedStyle(document.body).getPropertyValue('--mdp') || '#1F55E8';
-    rc.globalAlpha = .35; rc.lineWidth = 1.5; rc.beginPath();
-    for (const d of drops) { d.y += d.v*dt*1.4; d.x -= d.v*dt*.25; if (d.y>1){ d.y-=1; d.x=Math.random()*1.2; } if (d.x<0) d.x+=1.2;
-      const x=d.x*W, y=d.y*H; rc.moveTo(x,y); rc.lineTo(x-5,y+22); }
-    rc.stroke();
+    if (rw !== innerWidth>>1 || rh !== innerHeight>>1) { rw = rain.width = innerWidth>>1; rh = rain.height = innerHeight>>1; rcol = ''; } // yarı çözünürlük, CSS ile tam ekrana gerilir
+    if (!rcol) { const p=document.createElement('i'); p.style.color='var(--ink)'; document.body.appendChild(p); rcol=getComputedStyle(p).color||'#1F55E8'; p.remove(); }
+    rc.clearRect(0,0,rw,rh); rc.fillStyle = rcol; rc.globalAlpha = .55; rc.beginPath();
+    const ts = now/1000;
+    for (const d of drops) { d.y += d.v*dt; if (d.y>1.02){ d.y=-.02; d.x=Math.random(); }
+      const x=(d.x + Math.sin(ts*.6 + d.ph)*.012)*rw, y=d.y*rh; rc.moveTo(x+d.r,y); rc.arc(x,y,d.r,0,6.283); }
+    rc.fill();
   }
   requestAnimationFrame(tick);
 }
