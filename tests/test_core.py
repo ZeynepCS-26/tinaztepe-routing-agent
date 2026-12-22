@@ -248,6 +248,34 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(merged.baseline_coords, [(38.31, 27.11)])
         self.assertIn("Hukuk Kapısı", merged.steps[-1])
 
+    def test_attach_point_connects_all_stops_within_radius(self):
+        """attach_point, radius_m içinde 10'dan fazla durak olsa da hepsini bağlar (başlangıç ve hedef)."""
+        from core.transit_graph import attach_point
+        g = nx.MultiDiGraph()
+        stops = []
+        # 25 durak, tamamı ~50-700 m içinde; 1 durak ~2000 m dışarıda
+        for i in range(25):
+            sid = ("S", "eshot", f"D{i}")
+            g.add_node(sid, lat=38.4660 + i * 0.00025, lon=27.2150, name=f"Durak {i}", kind="stop")
+            stops.append(sid)
+        far = ("S", "eshot", "FAR")
+        g.add_node(far, lat=38.4860, lon=27.2150, name="Uzak Durak", kind="stop")
+        stops.append(far)
+        g.graph["stops"] = stops
+        g.graph["onboard_at"] = {}
+
+        g_orig = g.copy()
+        orig = attach_point(g_orig, 38.4660, 27.2150, goal=False, radius_m=900.0)
+        connected_orig = set(g_orig.successors(orig))
+        self.assertEqual(len(connected_orig), 25)
+        self.assertNotIn(far, connected_orig)
+
+        g_goal = g.copy()
+        goal = attach_point(g_goal, 38.4660, 27.2150, goal=True, radius_m=900.0, strict=True)
+        connected_goal = set(g_goal.predecessors(goal))
+        self.assertEqual(len(connected_goal), 25)
+        self.assertNotIn(far, connected_goal)
+
 
 class GtfsGateTests(unittest.TestCase):
     """Gerçek ESHOT GTFS verisi varsa: hangi hat hangi kapıya giriyor tutarlı mı?"""

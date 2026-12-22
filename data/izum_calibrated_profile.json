@@ -102,7 +102,13 @@
       "measured_heavy_multiplier": 2.5
     }
   },
-  "hourly_traffic": {
+  "hourly_traffic_weekday_source": {
+    "name": "TomTom Traffic Index İzmir 2025 (saatlik şehir ortalaması araba süreleri, ~15,5 dk serbest akışa bölünerek elde edilen yaklaşık değerler; canlı trafik değildir)",
+    "url": "https://www.tomtom.com/traffic-index/city/izmir/",
+    "hours_overridden": [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    "warning": "scripts/calibrate_izum.py yeniden çalıştırılırsa bu saatlik değerlerin üzerine İZUM kalibrasyonu yazılır."
+  },
+  "hourly_traffic_izum_backup": {
     "weekday": {
       "0": 1.038,
       "1": 1.022,
@@ -125,6 +131,34 @@
       "18": 1.644,
       "19": 1.421,
       "20": 1.285,
+      "21": 1.165,
+      "22": 1.105,
+      "23": 1.067
+    }
+  },
+  "hourly_traffic": {
+    "weekday": {
+      "0": 1.038,
+      "1": 1.022,
+      "2": 1.015,
+      "3": 1.0,
+      "4": 1.0,
+      "5": 1.03,
+      "6": 1.09,
+      "7": 1.32,
+      "8": 1.66,
+      "9": 1.54,
+      "10": 1.49,
+      "11": 1.48,
+      "12": 1.51,
+      "13": 1.54,
+      "14": 1.67,
+      "15": 1.74,
+      "16": 1.79,
+      "17": 1.98,
+      "18": 2.23,
+      "19": 1.73,
+      "20": 1.27,
       "21": 1.165,
       "22": 1.105,
       "23": 1.067

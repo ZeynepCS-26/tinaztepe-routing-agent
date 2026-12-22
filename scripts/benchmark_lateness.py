@@ -211,7 +211,7 @@ def build_transit(lat, lon, hour, day_type, weather, gate_key) -> Optional[Probl
     origin = attach_point(g, lat, lon, goal=False)
     goal = attach_campus_goal(g, gate.campus_stops, name=gate.arrival_label or gate.label)
     if goal is None:
-        goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
+        goal = attach_point(g, gate.lat, gate.lon, goal=True,
                             radius_m=gate.attach_radius_m, strict=True, name=gate.label)
     try:
         base, free_path = nx.single_source_dijkstra(g, origin, goal, weight="free_min")

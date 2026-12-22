@@ -49,7 +49,8 @@ _CELL_DEG = 0.003  # ~300 m mekansal ızgara hücresi
 LIVE_MAX_AGE_MIN = 30.0  # Bu süreden eski snapshot "canlı" değil, "tarihsel" kabul edilir
 _MEM_CACHE: Dict[Tuple[str, int], Tuple[Optional["TrafficOverlay"], str]] = {}
 DEFAULT_EMPIRICAL_LABEL = (
-    "İZBB İZUM Kalibrasyonu (19.003 hız/süre + 28.484 araç sayımı + 25.480 kaza/arıza)"
+    "Tarihsel Profil: TomTom 2025 İzmir Saatlik Trafik (hafta içi 06–20) + "
+    "İZBB İZUM Kalibrasyonu (canlı trafik değildir)"
 )
 
 

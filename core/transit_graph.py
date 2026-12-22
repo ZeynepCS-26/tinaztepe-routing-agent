@@ -228,24 +228,30 @@ def build_transit_graph(bundle: dict, hour: int) -> nx.MultiDiGraph:
     return g
 
 
-def _nearest_stops(g: nx.MultiDiGraph, lat: float, lon: float, k: int, radius_m: float):
+def _nearest_stops(g: nx.MultiDiGraph, lat: float, lon: float, k: Optional[int], radius_m: float):
     stops = g.graph["stops"]
     if not stops:
         return []
     la = np.array([g.nodes[s]["lat"] for s in stops])
     lo = np.array([g.nodes[s]["lon"] for s in stops])
     dist = _haversine_m(lat, lon, la, lo)
-    order = np.argsort(dist)[:k]
-    return [(stops[i], float(dist[i])) for i in order if dist[i] <= radius_m]
+    idx = np.where(dist <= radius_m)[0]
+    if idx.size == 0:
+        return []
+    order = idx[np.argsort(dist[idx])]
+    if k is not None:
+        order = order[:k]
+    return [(stops[i], float(dist[i])) for i in order]
 
 
 def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
-                 k: int = 10, radius_m: float = 900.0, strict: bool = False,
+                 k: Optional[int] = None, radius_m: float = 900.0, strict: bool = False,
                  name: str = ""):
     """Başlangıç ('P','origin') veya hedef ('P','goal') noktasını duraklara bağlar.
 
-    strict=True ise yarıçap genişletilmez: yalnızca radius_m içindeki duraklar bağlanır
-    (kampüs kapıları için; bir kapıya sadece gerçekten o kapıya hizmet eden duraklar bağlansın).
+    k=None (varsayılan) iken radius_m içindeki TÜM aktif duraklar bağlanır; böylece
+    yakında çok sayıda durak olduğunda (ör. Bornova Metro) 900 m içindeki duraklar
+    dışarıda kalmaz. strict=True ise yarıçap genişletilmez (kampüs kapıları için).
     """
     node = ("P", "goal" if goal else "origin")
     g.add_node(node, lat=lat, lon=lon,
@@ -254,7 +260,7 @@ def attach_point(g: nx.MultiDiGraph, lat: float, lon: float, goal: bool,
     near = _nearest_stops(g, lat, lon, k, r)
     while not near and not strict and r <= 4000:
         r *= 2
-        near = _nearest_stops(g, lat, lon, k, r)
+        near = _nearest_stops(g, lat, lon, k if k is not None else 30, r)
     if not near:
         all_coords = g.graph.get("all_stop_coords") or ()
         if all_coords:

@@ -273,7 +273,7 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     if goal is None and dest_stop:
         raise ValueError(f"Bu saatte {dest_stop} durağına sefer bulunamadı.")
     if goal is None:
-        goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
+        goal = attach_point(g, gate.lat, gate.lon, goal=True,
                             radius_m=gate.attach_radius_m, strict=True, name=gate.label)
     try:
         base = nx.shortest_path_length(g, origin, goal, weight="free_min")

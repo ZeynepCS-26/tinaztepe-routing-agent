@@ -13,6 +13,9 @@ Veri setleri (acikveri.bizizmir.com — toplam 72.967 kayıtlık birleşik veri 
 
 Çıktı:
   data/izum_calibrated_profile.json
+  UYARI: Bu betik yeniden çalıştırılırsa `hourly_traffic.weekday` içindeki
+  TomTom Traffic Index İzmir 2025 (06:00-20:00) saatlik çarpanlarının üzerine
+  İZUM kalibrasyonu yazılır.
 
 Kullanım:
   python scripts/calibrate_izum.py
