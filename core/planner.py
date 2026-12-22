@@ -79,10 +79,14 @@ class RouteResult:
 
     @property
     def improvement_pct(self) -> float:
-        """Klasik Dijkstra rotasına kıyasla beklenen sürede iyileşme oranı (%)."""
+        """Klasik Dijkstra rotasına kıyasla işaretli süre iyileşme oranı (%).
+
+        Pozitif değer MDP'nin daha hızlı olduğunu, negatif değer daha yavaş olduğunu,
+        0.0 ise iki rotanın eşit beklenen sürede olduğunu gösterir.
+        """
         if self.baseline_expected_min <= 0:
             return 0.0
-        return max(0.0, (self.baseline_expected_min - self.expected_min) / self.baseline_expected_min * 100.0)
+        return (self.baseline_expected_min - self.expected_min) / self.baseline_expected_min * 100.0
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -202,7 +206,7 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
     base = free_flow_minutes(g, origin, goal)
     dijk_nodes = nx.shortest_path(g, origin, goal, weight="free_min")
 
-    sub = corridor_subgraph(g, origin, goal, slack=1.16 if base < 14 else 1.08, extra_min=1.2)
+    sub = corridor_subgraph(g, origin, goal, slack=1.22 if base < 14 else 1.15, extra_min=2.0)
     t_fn, d_fn, h_fn, src_label = _delay_fns(day_type, hour, weather)
     agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     start = TinaztepeMDPState(origin, hour * 60, "car")

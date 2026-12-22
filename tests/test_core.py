@@ -94,9 +94,11 @@ class AdapterTests(unittest.TestCase):
 
     def test_izum_artery_and_live_overlay(self):
         from core.graph_adapter import normalize_road_key
-        from core.live_traffic import TrafficOverlay
+        from core.live_traffic import TrafficOverlay, load_snapshot, save_snapshot, snapshot_path
+        from core.planner import RouteResult
+        import json
         m = DelayMatrix(day_type="weekday")
-        # Yeşildere Caddesi (3928 İZUM kaza kaydı) ara sokağa göre daha yüksek çarpan ve ağır trafik riski almalı
+        # Yeşildere Caddesi (3928 İZUM kaza kaydı) ara sokağa göre daha yüksek olay/ağır trafik riski almalı
         yesildere = {"highway": "primary", "name": "Yeşildere Caddesi",
                      "road_key": normalize_road_key("Yeşildere Caddesi")}
         quiet = {"highway": "residential", "name": "1234. Sokak", "road_key": "1234"}
@@ -113,6 +115,31 @@ class AdapterTests(unittest.TestCase):
         edge_near = {"mid_lat": 38.3966, "mid_lon": 27.1446, "highway": "residential"}
         self.assertAlmostEqual(m_live.traffic_multiplier(3 * 60, edge_near), 2.35, places=2)
         self.assertAlmostEqual(m_live.heavy_traffic_probability(3 * 60, edge_near, 2.35), 0.78, places=2)
+
+        # İşaretli iyileşme oranı: MDP yavaşsa negatif görünmeli (0'a kırpılmamalı)
+        r_neg = RouteResult("car", 8, "weekday", "clear", "Hukuk", "hukuk", 21.0, 10.0, 20.0)
+        self.assertAlmostEqual(r_neg.improvement_pct, -5.0, places=2)
+        r_pos = RouteResult("car", 8, "weekday", "clear", "Hukuk", "hukuk", 18.0, 10.0, 20.0)
+        self.assertAlmostEqual(r_pos.improvement_pct, 10.0, places=2)
+
+        # Snapshot yaş kontrolü: 30 dk'dan eski snapshot 'historical', taze olan 'live' olmalı
+        p = save_snapshot([(38.4, 27.14, 1.8, 0.5)], "weekend", 4, "TestAPI")
+        try:
+            fresh = load_snapshot("weekend", 4)
+            self.assertIsNotNone(fresh)
+            self.assertEqual(fresh.tier, "live")
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+            data["captured_at"] = "2025-01-01T04:00:00"
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            stale = load_snapshot("weekend", 4)
+            self.assertIsNotNone(stale)
+            self.assertEqual(stale.tier, "historical")
+            self.assertIn("Tarihsel Snapshot", stale.provider)
+        finally:
+            if os.path.exists(p):
+                os.remove(p)
 
     def test_gates_and_closed_zone(self):
         from core.campus import ACTIVE_GATES, CLOSED_GATES, in_closed_gate_zone, resolve_gates

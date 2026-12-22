@@ -18,10 +18,12 @@ core/
 scripts/
   download_izmir_graph.py  # Tüm İzmir sürüş yol ağını indirir (~76 MB)
   download_gtfs.py         # ESHOT, İZBAN, Metro ve Tramvay GTFS verilerini indirir
-  calibrate_izum.py        # İBB İZUM resmi hız/sayım/kaza verilerinden MDP profilini kalibre eder
+  calibrate_izum.py        # İzmir Büyükşehir Belediyesi (İZUM) hız/sayım/kaza verilerinden MDP profilini kalibre eder
   capture_live_traffic.py  # HERE v7 / TomTom ile tüm İzmir sokaklarının canlı trafiğini çeker
 data/
-  izum_calibrated_profile.json  # 72.967 resmi İBB İZUM ölçümünden üretilmiş trafik & kaza profili
+  izum_calibrated_profile.json  # 72.967 kayıtlık birleşik İZBB İZUM profili (19.003 hız/süre + 28.484 sayım + 25.480 kaza)
+deploy_data/
+  izmir_full_drive.compact.json.gz  # Sıkıştırılmış tam İzmir yol ağı (4,71 MB, 61.668 bağlı düğüm)
 tests/test_core.py    # Birim testleri
 docs/mdp_teorik_rapor.md
 ```
@@ -37,7 +39,7 @@ python scripts/download_izmir_graph.py   # Tüm İzmir yol ağı
 python scripts/download_gtfs.py          # ESHOT + İZBAN + Metro + Tramvay GTFS
 ```
 
-*(Not: `data/izum_calibrated_profile.json` repoda hazır gelir; İBB İZUM Excel kaynaklarından sıfırdan üretmek isterseniz `python scripts/calibrate_izum.py` çalıştırabilirsiniz.)*
+*(Not: `data/izum_calibrated_profile.json` ve `deploy_data/izmir_full_drive.compact.json.gz` repoda hazır gelir; İZBB İZUM Excel kaynaklarından sıfırdan üretmek isterseniz `python scripts/calibrate_izum.py` çalıştırabilirsiniz.)*
 
 ### İsteğe Bağlı: Sokak Bazlı Canlı Trafik (HERE Traffic v7 / TomTom)
 
@@ -86,9 +88,9 @@ python -m unittest discover -s tests -v         # testler
 python scripts/benchmark_lateness.py            # başarı ölçütü: zirve saatte geç kalma, MDP vs Dijkstra
 ```
 
-**Canlı ortam (Streamlit Community Cloud):** ana dosya `app.py`, Python 3.12. Veri `.gitignore`'da
-olduğu için `deploy_data.py` açılışta `deploy_data/gtfs/` içindeki GTFS arşivlerini ve hazır sefer
-önbelleğini yerleştirir; tam İzmir yol ağı yoksa repodaki Buca ağıyla çalışır ve bunu ekranda belirtir.
+**Canlı ortam (Streamlit Community Cloud):** ana dosya `app.py`, Python 3.12. `deploy_data.py` açılışta
+`deploy_data/izmir_full_drive.compact.json.gz` (4,71 MB tam İzmir yol ağı) ve `deploy_data/gtfs/`
+arşivlerini otomatik olarak hazırlar (~513 MB RAM).
 
 ## Yöntem (özet)
 
@@ -101,7 +103,7 @@ olduğu için `deploy_data.py` açılışta `deploy_data/gtfs/` içindeki GTFS a
 
 ## Varsayımlar ve sınırlar
 
-- **Hibrit Trafik Modeli:** Varsayılan olarak İBB İZUM'un **72.967 resmi ölçümünden** (Ana Arter Hız/Süre, Araç Sayım ve 25.480 Kaza/Arıza kaydı) kalibre edilmiş 24 saatlik eğriler ve 39 İzmir ana arterinin gerçek kaza/sıkışıklık risk katsayıları kullanılır; `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` veya kayıtlı saatlik snapshot varsa sokak bazlı canlı hızlar öncelikli devreye girer.
+- **Hibrit Trafik Modeli:** Varsayılan olarak İzmir Büyükşehir Belediyesi (İZUM) açık veri portalından oluşturulan **72.967 kayıtlık birleşik veri tabanı** (19.003 ana arter hız/süre ölçümü, 28.484 araç sayımı ve 25.480 kaza/arıza kaydı) kullanılır. Hız çarpanları yalnızca hız/süre ve araç sayımı verilerinden türetilir; kaza kayıtları hız proxy'si olarak değil, yalnızca olay kaynaklı gecikme riskini (`p_heavy`) kalibre etmek için kullanılır. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk içindeki veriler "Canlı Trafik", daha eski kayıtlar ise açıkça "Tarihsel Snapshot" etiketiyle kullanılır.
 - Yol ağı: kentsel İzmir (Urla-Menderes-Çiğli-Karşıyaka-Bornova-Buca-Gaziemir). Dışı kapsam dışı.
 - İZBAN takvim verisi eski (2022-2025); sefer düzeni olarak kullanılıyor.
 - Zaman 5 dk çözünürlükte ayrıklaştırılmıştır.

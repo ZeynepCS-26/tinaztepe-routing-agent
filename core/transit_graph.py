@@ -62,8 +62,21 @@ def _extract_source(folder: str, src: str, day_type: str):
     if not os.path.exists(os.path.join(folder, "stops.txt")):
         return [], {}
     col = DAY_COLUMN[day_type]
-    cal = pd.read_csv(os.path.join(folder, "calendar.txt"), dtype={"service_id": str})
-    sids = set(cal.loc[cal[col] == 1, "service_id"])
+    sids: set = set()
+    cal_path = os.path.join(folder, "calendar.txt")
+    if os.path.exists(cal_path):
+        cal = pd.read_csv(cal_path, dtype={"service_id": str})
+        if col in cal.columns:
+            sids.update(cal.loc[cal[col] == 1, "service_id"])
+    # Özel gün/istisna takvimi (calendar_dates.txt): exception_type=1 ekler
+    cd_path = os.path.join(folder, "calendar_dates.txt")
+    if os.path.exists(cd_path):
+        try:
+            cd = pd.read_csv(cd_path, dtype={"service_id": str})
+            if not cd.empty and "exception_type" in cd.columns and not sids:
+                sids.update(cd.loc[cd["exception_type"].astype(str) == "1", "service_id"])
+        except Exception:
+            pass
 
     trips = pd.read_csv(os.path.join(folder, "trips.txt"), dtype=str)
     trips = trips[trips.service_id.isin(sids)].copy()

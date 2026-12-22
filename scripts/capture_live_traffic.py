@@ -23,7 +23,7 @@ if __name__ == "__main__":
     if not (get_api_key("HERE_API_KEY") or get_api_key("TOMTOM_API_KEY")):
         print("Bilgi: HERE_API_KEY veya TOMTOM_API_KEY bulunamadı.")
         print("Proje kökünde `.env` dosyasına `HERE_API_KEY=...` ekleyip tekrar çalıştırın.")
-        print("Not: API anahtarı olmadan da sistem 72.967 resmi İBB İZUM verisiyle tam çalışır.")
+        print("Not: API anahtarı olmadan da sistem 72.967 kayıtlık İZBB İZUM profiliyle tam çalışır.")
         sys.exit(0)
     ov, label = capture_live_snapshot(day, hour)
     if ov is None:
