@@ -10,8 +10,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Caveat:wght@600&display=swap">
 <style>
-@property --rz{syntax:'<number>';inherits:true;initial-value:0}
-@property --rx{syntax:'<number>';inherits:true;initial-value:60}
 :root{
   color-scheme:light;
   --land:light-dark(#E6E1D6,#14171B);
@@ -41,66 +39,16 @@ h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
 .hand{font-family:Caveat,"Comic Sans MS",cursive;font-weight:600;color:var(--dij)}
 
 /* sahne */
-#stage{position:fixed;inset:0;perspective:1500px;perspective-origin:62% 30%;cursor:e-resize;overflow:hidden}
+#stage{position:fixed;inset:0;cursor:e-resize;overflow:hidden}
 #stage.back{cursor:w-resize}
-#world{position:absolute;left:61%;top:56%;transition:top 1.7s var(--ease);transform-style:preserve-3d;will-change:transform}
-#map{position:absolute;left:0;top:0;width:2000px;height:1348px;transform-origin:0 0;transform-style:preserve-3d;transition:transform 1.7s var(--ease),--rz 1.7s var(--ease),--rx 1.7s var(--ease)}
-.lay{position:absolute;left:0;top:0;width:2000px;height:1348px;overflow:visible;transform:translateZ(var(--z,0px));transition:transform 1.4s var(--ease)}
-.sheet{fill:url(#sheetT);opacity:0;transition:opacity 1s}
-#roads{position:absolute;transform:translateZ(0);pointer-events:none}
-#fleet{transform-style:preserve-3d;pointer-events:none}
-.veh{position:absolute;left:0;top:0;transform-style:preserve-3d;opacity:0;transition:opacity .5s;will-change:transform}
-.veh.on{opacity:var(--fo,1)}
-.veh i{position:absolute;display:block;background:var(--c)}
-.veh{--body:var(--c);--dark:color-mix(in srgb,var(--c) 62%,#000);--glass:#BFD6F2;--tyre:#0B0C0E}
-.veh .tp{background:linear-gradient(90deg,transparent 22%,color-mix(in srgb,var(--c) 70%,#fff) 22% 48%,transparent 48%),color-mix(in srgb,var(--c) 88%,#fff)}
-.veh.car .tp{background:linear-gradient(90deg,var(--body) 0 25%,color-mix(in srgb,var(--c) 75%,#000) 25% 78%,var(--body) 78%)}
-/* yan yüzler: A'nın alt kenarı, B'nin üst kenarı yerde */
-.veh .sdA{background:radial-gradient(circle at 18% 100%,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),radial-gradient(circle at 82% 100%,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),repeating-linear-gradient(90deg,transparent 0 13px,var(--dark) 13px 15px),linear-gradient(to top,var(--dark) 0 30%,var(--glass) 30% 82%,var(--body) 82%)}
-.veh .sdB{background:radial-gradient(circle at 18% 0,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),radial-gradient(circle at 82% 0,var(--tyre) 0 6px,#777 6.5px 8px,var(--tyre) 8.5px 9.5px,transparent 10px),repeating-linear-gradient(90deg,transparent 0 13px,var(--dark) 13px 15px),linear-gradient(to bottom,var(--dark) 0 30%,var(--glass) 30% 82%,var(--body) 82%)}
-.veh.car .sdA{background:radial-gradient(circle at 22% 100%,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),radial-gradient(circle at 78% 100%,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),linear-gradient(to top,var(--body) 0 50%,transparent 50%),linear-gradient(90deg,transparent 0 22%,var(--glass) 22% 76%,transparent 76%),var(--body)}
-.veh.car .sdB{background:radial-gradient(circle at 22% 0,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),radial-gradient(circle at 78% 0,var(--tyre) 0 4px,#777 4.5px 5.5px,transparent 6px),linear-gradient(to bottom,var(--body) 0 50%,transparent 50%),linear-gradient(90deg,transparent 0 22%,var(--glass) 22% 76%,transparent 76%),var(--body)}
-/* ön yüz: sol kenarı yerde; arka yüz: sağ kenarı yerde */
-.veh .fr{background:linear-gradient(90deg,var(--dark) 0 12%,#FFE27A 12% 18%,var(--body) 18% 34%,var(--glass) 34% 88%,var(--body) 88%)}
-.veh .bk{background:linear-gradient(270deg,var(--dark) 0 12%,#E5402A 12% 18%,var(--body) 18% 55%,color-mix(in srgb,var(--glass) 60%,#000) 55% 85%,var(--body) 85%)}
-.veh .sh{background:rgba(0,0,0,.4);border-radius:4px}
-body.up1 .l1 .sheet,body.up2 .l2 .sheet{opacity:1}
-body.veri #world{top:66%}
-body.up1 .l1,body.up1 .bb.lz1{--z:calc(15vh / var(--s,1))}
-.bb.lz1,.bb.lz2{transition:transform 1.4s var(--ease)}
-body.up2 .l2,body.up2 .bb.lz2{--z:calc(30vh / var(--s,1))}
-.lay text{font:600 26px Barlow,Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:6px}
-.minor{stroke:var(--minor);stroke-width:2;fill:none}
-.midc{stroke:var(--midc);stroke-width:6;fill:none}
-.mid{stroke:var(--mid);stroke-width:3.6;fill:none}
-.majc{stroke:var(--majc);stroke-width:10;fill:none}
-.maj{stroke:var(--maj);stroke-width:6.5;fill:none}
-.traffic{stroke:var(--dij);stroke-width:7;fill:none;stroke-dasharray:3 16;stroke-linecap:round}
-@keyframes flow{to{stroke-dashoffset:-38}}
-.rt{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .6s}
-.rt.on{opacity:1}
-.rt.m{stroke:var(--mdp);stroke-width:12}
-.rt.d{stroke:var(--dij);stroke-width:9}
-.rt.ret{stroke-width:5}
-.rt.ret.on{opacity:.45}
-.bus{fill:var(--paper);stroke:var(--mdp);stroke-width:6;opacity:0;transition:opacity .5s}
-.bus.on{opacity:1}
-.gate{fill:var(--mdp);stroke:var(--paper);stroke-width:5}
-.closed{fill:var(--dij);stroke:var(--paper);stroke-width:5}
-.ring{fill:none;stroke:var(--mdp);stroke-width:4;opacity:0}
-body.gates .ring{animation:ping 2.2s ease-out infinite}
-@keyframes ping{from{r:14px;opacity:.9}to{r:70px;opacity:0}}
-/* sahneye bağlı SVG öğeleri */
-.fxs{opacity:0;transition:opacity .7s}
-.fxs.v{opacity:1}
-.laylab{font:700 70px "Barlow Condensed",Arial,sans-serif!important;fill:var(--ink)!important;stroke:none!important}
-.laylab tspan{font:500 40px Barlow,Arial,sans-serif;fill:var(--soft)}
-.bound{fill:none;stroke:var(--dij);stroke-width:8;stroke-dasharray:28 18}
-.bound.next{stroke:var(--mdp);stroke-width:7}
+#base,#live{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* durak değişimi: harita kısa bir solmayla yeni görünüme geçer; kamera uçuşu yok */
+#veil{position:fixed;inset:0;background:var(--land);opacity:0;pointer-events:none;transition:opacity .28s ease}
+#veil.on{opacity:1}
 
-/* 3B nesneler: haritanın üstünde duran etiketler, sütunlar, kareler */
-#objs{position:absolute;left:0;top:0;width:2000px;height:1348px;transform-style:preserve-3d;pointer-events:none}
-.bb{position:absolute;width:0;height:0;transform-style:preserve-3d;transform:translateZ(var(--z,0px)) rotateZ(calc(var(--rz) * -1deg)) rotateX(calc(var(--rx) * -1deg))}
+/* haritanın üstünde duran etiketler */
+#objs{position:absolute;inset:0;pointer-events:none}
+.bb{position:absolute;width:0;height:0}
 .bbi{position:absolute;left:0;bottom:var(--stem,1.7em);transform:translateX(-50%) scale(.4);transform-origin:50% 100%;opacity:0;transition:opacity .35s,transform .6s var(--ease);white-space:nowrap;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-left:.3em solid var(--bc,var(--ink));border-radius:3px;padding:.25em .6em .3em;font:600 1em/1.15 Barlow,Arial,sans-serif;box-shadow:0 .5em 1.2em -.5em rgba(0,0,0,.45)}
 .bbi::after{content:'';position:absolute;left:50%;top:100%;width:.12em;margin-left:-.06em;height:var(--stem,1.7em);background:var(--bc,var(--ink))}
 .bb.v .bbi{opacity:1;transform:translateX(-50%);transition-delay:var(--d,0s)}
@@ -108,18 +56,6 @@ body.gates .ring{animation:ping 2.2s ease-out infinite}
 .bbi .n{font:700 1.45em/1 "Barlow Condensed",Arial,sans-serif}
 .bb.flat .bbi{background:none;border:0;box-shadow:none;padding:0;text-align:center}
 .bb.flat .bbi::after{display:none}
-.bx{position:absolute;transform-style:preserve-3d;visibility:hidden;transform:scaleZ(.002);transition:transform .8s var(--ease),visibility 0s .8s}
-.bx.v{visibility:visible;transform:none;transition:transform 1.3s var(--ease) var(--d,0s),visibility 0s}
-.bx i{position:absolute;display:block;background:var(--c)}
-.bx .f1{background:color-mix(in srgb,var(--c) 78%,#000)}
-.bx .f2{background:color-mix(in srgb,var(--c) 60%,#000)}
-.bx .f3{background:color-mix(in srgb,var(--c) 66%,#000)}
-.grid3{position:absolute;visibility:hidden;transition:visibility 0s .7s}
-.grid3.v{visibility:visible;transition:none}
-.tl{position:absolute;width:13px;height:13px;border-radius:1px;background:var(--tile);transform:scale(0);transition:transform .7s var(--ease),background .5s,box-shadow .7s var(--ease)}
-.grid3.v .tl{transform:none;transition-delay:calc(var(--i) * 1.4ms)}
-.grid3.a .tl.late{transform:translate(-3px,-9px);background:var(--dij);box-shadow:1px 3px 0 color-mix(in srgb,var(--dij) 70%,#000),3px 9px 0 color-mix(in srgb,var(--dij) 55%,#000)}
-.grid3.mdp.a .tl{background:var(--mdp)}
 #rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1s}
 body.rain #rain{opacity:1}
 
@@ -189,7 +125,6 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   #panel,#panel.alt{left:12px;right:12px;width:auto;top:auto;bottom:96px;transform:none;max-height:50%;overflow:auto;padding:18px 18px 14px}
   #panel.out{transform:perspective(900px) rotateX(-70deg);opacity:0}
   #panel.cover{transform:none;bottom:110px}
-  #world{left:50%;top:30%}
   #stops button span{display:none}
 }
 @media (prefers-reduced-motion:reduce){
@@ -199,28 +134,12 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 </head>
 <body>
 <div id="stage" aria-hidden="true">
-  <div id="world">
-    <div id="map">
-      <canvas id="roads"></canvas>
-      <svg class="lay l0" viewBox="0 0 2000 1348">
-        <g id="fx0"></g>
-      </svg>
-      <svg class="lay l1" viewBox="0 0 2000 1348">
-        <defs><radialGradient id="sheetT" cx=".5" cy=".5" r=".62"><stop offset=".4" style="stop-color:color-mix(in srgb,var(--mdp) 22%,var(--paper));stop-opacity:.8"/><stop offset="1" style="stop-color:var(--paper);stop-opacity:0"/></radialGradient><radialGradient id="sheetF" cx=".5" cy=".5" r=".62"><stop offset=".4" style="stop-color:color-mix(in srgb,var(--dij) 20%,var(--paper));stop-opacity:.8"/><stop offset="1" style="stop-color:var(--paper);stop-opacity:0"/></radialGradient></defs>
-        <rect class="sheet" x="-400" y="-300" width="2800" height="1948"/>
-        <g id="fx1"></g>
-        <g id="routes"></g>
-      </svg>
-      <div class="lay l1" id="fleet"></div>
-      <svg class="lay l2" viewBox="0 0 2000 1348">
-        <rect class="sheet" x="-400" y="-300" width="2800" height="1948" style="fill:url(#sheetF)"/>
-        <g id="fx2"></g>
-        <g id="pins"></g>
-      </svg>
-      <div id="objs"></div>
-    </div>
-  </div>
+  <canvas id="base"></canvas>
+  <canvas id="live"></canvas>
+  <div id="objs"></div>
 </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><g id="routes"></g></svg>
+<div id="veil"></div>
 <canvas id="rain"></canvas>
 
 <section id="panel" aria-live="polite"></section>
@@ -376,43 +295,91 @@ const M = window.MAP;
 const $ = s => document.querySelector(s);
 const NS = 'http://www.w3.org/2000/svg';
 
-// Harita
-// Yol ağı bir kez tuvale çizilir: binlerce SVG yolunu her karede yeniden boyamak sunumu kasıyordu.
-// Kenarlar arka plana doğru yumuşakça kaybolur, haritanın sınırı görünmez.
-{
-  const cv = $('#roads'), [x0,y0,x1,y1] = M.bbox, PAD = 40, RES = .72, FADE = 420;
-  const W = x1-x0+2*PAD, H = y1-y0+2*PAD;
-  Object.assign(cv.style, {left:(x0-PAD)+'px', top:(y0-PAD)+'px', width:W+'px', height:H+'px'});
-  cv.width = Math.round(W*RES); cv.height = Math.round(H*RES);
-  const paths = {minor:new Path2D(M.minor), mid:new Path2D(M.mid), major:new Path2D(M.major), net:new Path2D(M.net||'')};
-  const probe = document.createElement('i'); probe.style.display='none'; document.body.appendChild(probe);
-  const col = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
-  const draw = () => {
-    const c = cv.getContext('2d');
-    c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.clearRect(0,0,cv.width,cv.height);
-    c.setTransform(RES,0,0,RES,(PAD-x0)*RES,(PAD-y0)*RES);
-    c.lineCap='round'; c.lineJoin='round';
-    for (const [p,v,w] of [['net','--mid',3],['minor','--minor',2],['mid','--midc',6],['mid','--mid',3.6],['major','--majc',10],['major','--maj',6.5]]) {
-      c.strokeStyle = col(v); c.lineWidth = w; c.stroke(paths[p]);
+// ---- Harita motoru ----
+// Harita, rotalar, araçlar ve sütunlar 3B izdüşümü burada hesaplanarak ekran boyutunda iki tuvale çizilir.
+// Eskiden her biri dev boyutlu ayrı bir CSS 3B katmanıydı; ekran kartı belleği dolunca harita ve kart parça parça kayboluyordu.
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const base = $('#base'), live = $('#live'), bc = base.getContext('2d'), lc = live.getContext('2d');
+const probe = document.createElement('i'); probe.style.display='none'; document.body.appendChild(probe);
+const colCache = new Map();
+const col = v => { let r = colCache.get(v); if (!r) { probe.style.color = ''; probe.style.color = v; r = getComputedStyle(probe).color; colCache.set(v, r); } return r; };
+const mix = (c, p, o) => col(`color-mix(in srgb,${c} ${p}%,${o})`);
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const ease = t => { t = clamp01(t); return t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; };
+const parsePath = d => (d||'').split('M').filter(s=>s.trim()).map(s => Float32Array.from(s.match(/-?[\d.]+/g), Number));
+
+// Kamera: CSS'teki perspective + rotateX + rotateZ + scale ile aynı sonuç
+const V = {w:0, h:0, dpr:1, x:0, y:0, s:1, k:1, cz:1, sz:0, cx:1, sx:0, wx:0, wy:0, ox:0, oy:0};
+const PERSP = 1500, NEAR = 1150;
+function setView(c, veri){
+  V.w = innerWidth; V.h = innerHeight; V.dpr = Math.min(2, devicePixelRatio||1);
+  for (const cv of [base, live]) { const w = Math.round(V.w*V.dpr), h = Math.round(V.h*V.dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  // Harita, açıklama kartının sağında kalan boş alana ortalanır ve ekran küçükse küçülür
+  if (V.w <= 760) { V.wx = V.w*.5; V.wy = V.h*.3; V.k = 1; V.ox = V.w*.62; }
+  else { const p = Math.min(Math.max(16, V.w*.035), 64) + Math.min(440, V.w*.36), free = V.w - p;
+    V.wx = V.ox = p + free/2; V.wy = V.h*.56; V.k = Math.min(1, free/900, V.h/800); }
+  if (veri) V.wy += V.h*.1;
+  V.oy = V.h*.3;
+  const a = c.rz*Math.PI/180, b = c.rx*Math.PI/180;
+  V.x = c.x; V.y = c.y; V.s = c.s; V.cz = Math.cos(a); V.sz = Math.sin(a); V.cx = Math.cos(b); V.sx = Math.sin(b);
+}
+// [ekran x, ekran y, büyütme]; kameranın arkasında kalan nokta için büyütme 0
+function pr(x, y, z){
+  const X = (x-V.x)*V.s, Y = (y-V.y)*V.s, Z = (z||0)*V.s, q = V.s*V.k;
+  const y1 = X*V.sz + Y*V.cz, d = (y1*V.sx + Z*V.cx)*V.k;
+  if (d > NEAR) return [0, 0, 0];
+  const f = PERSP/(PERSP-d);
+  return [V.ox + (V.wx + (X*V.cz - Y*V.sz)*V.k - V.ox)*f, V.oy + (V.wy + (y1*V.cx - Z*V.sx)*V.k - V.oy)*f, f*q];
+}
+// Yerde yatan çizginin ekrandaki kalınlığı (eğimle incelir)
+function segW(ax, ay, bx, by, a, b, z, w){
+  const L = Math.hypot(bx-ax, by-ay) || 1, n = pr(ax-(by-ay)/L*w, ay+(bx-ax)/L*w, z);
+  const dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy);
+  return !n[2] || l < .01 ? w*a[2]*.7 : Math.abs((n[0]-a[0])*dy - (n[1]-a[1])*dx)/l;
+}
+// Çizgileri kalınlık (ve soluklaşma) gruplarına ayırıp topluca çizer
+function strokeLines(c, lines, w, z, color, alphaAt, keep){
+  const g = new Map(), M_ = 40;
+  for (const p of lines) {
+    let a = pr(p[0], p[1], z), lk = null;
+    for (let i=2; i<p.length; i+=2) {
+      const b = pr(p[i], p[i+1], z);
+      const vis = a[2] && b[2] && !(a[0]<-M_&&b[0]<-M_ || a[1]<-M_&&b[1]<-M_ || a[0]>V.w+M_&&b[0]>V.w+M_ || a[1]>V.h+M_&&b[1]>V.h+M_) && (!keep || keep(i/2-1));
+      if (vis) {
+        const al = alphaAt ? Math.round(alphaAt(p[i], p[i+1])*10) : 10;
+        if (al) {
+          const k = Math.max(2, Math.round(segW(p[i-2], p[i-1], p[i], p[i+1], a, b, z, w)*4))*16 + al;
+          let q = g.get(k); if (!q) g.set(k, q = new Path2D());
+          if (lk !== k) q.moveTo(a[0], a[1]);
+          q.lineTo(b[0], b[1]); lk = k;
+        } else lk = null;
+      } else lk = null;
+      a = b;
     }
-    c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='destination-in';
-    const f = FADE*RES, cw = cv.width, ch = cv.height;
-    for (const [ax,ay,bx,by] of [[0,0,f,0],[cw,0,cw-f,0],[0,0,0,f],[0,ch,0,ch-f]]) {
-      const g = c.createLinearGradient(ax,ay,bx,by); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'#000');
-      c.fillStyle = g; c.fillRect(0,0,cw,ch);
-    }
-    c.globalCompositeOperation='source-over';
-  };
-  draw();
-  new MutationObserver(draw).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  }
+  const ga = c.globalAlpha; c.strokeStyle = color; c.lineCap = c.lineJoin = 'round';
+  for (const [k, q] of g) { c.globalAlpha = ga*(k%16)/10; c.lineWidth = (k>>4)/4; c.stroke(q); }
+  c.globalAlpha = ga;
+}
+const poly = (c, pts, fill) => { if (pts.some(p=>!p[2])) return; c.fillStyle = fill; c.beginPath(); pts.forEach((p,i)=> i ? c.lineTo(p[0],p[1]) : c.moveTo(p[0],p[1])); c.closePath(); c.fill(); };
+const area = q => (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0]);
+const ring = (x, y, z, r) => Array.from({length:28}, (_,i)=>pr(x+Math.cos(i*.2244)*r, y+Math.sin(i*.2244)*r, z));
+
+// Yol ağı: durak değişince bir kez çizilir. Kenarlar arka plana doğru yumuşakça kaybolur.
+const ROADS = {minor:parsePath(M.minor), mid:parsePath(M.mid), major:parsePath(M.major), net:parsePath(M.net)};
+function drawRoads(){
+  const [x0,y0,x1,y1] = M.bbox, PAD = 40, F = 420;
+  const fade = (x,y) => clamp01((x-x0+PAD)/F)*clamp01((x1+PAD-x)/F)*clamp01((y-y0+PAD)/F)*clamp01((y1+PAD-y)/F);
+  bc.setTransform(V.dpr,0,0,V.dpr,0,0); bc.clearRect(0,0,V.w,V.h);
+  for (const [p,v,w] of [['net','--mid',3],['minor','--minor',2],['mid','--midc',6],['mid','--mid',3.6],['major','--majc',10],['major','--maj',6.5]])
+    strokeLines(bc, ROADS[p], w, 0, col(`var(${v})`), fade);
 }
 const R = {kemM:M.routes.kemer.mdp, kemD:M.routes.kemer.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
 const rEl = {};
 // Sağdan akan trafik: gidiş rotaları sağ şeritte. Otobüsler son duraktan karşı şeritten geri döner;
 // dönüş yolu soluk ince çizgiyle gösterilir. MDP ve Dijkstra farklı şeritlerde, üst üste binmez.
 const LANE = {kemM:10, kozM:10, kemD:26, kozD:26, carM:10, carD:26};
-const RETURN = new Set(['kemM','kozM','kemD','kozD']);
+const RETURN = new Set(['kemM','kozM','kemD','kozD']);  // otobüslü rotalar
 function lanePts(d, off){
   const tmp = document.createElementNS(NS,'path'); tmp.setAttribute('d', d); $('#routes').appendChild(tmp);
   const L = tmp.getTotalLength(), pts = [];
@@ -427,17 +394,11 @@ const ptsD = pts => 'M' + pts.map(([x,y])=>x.toFixed(1)+' '+y.toFixed(1)).join('
 const loopEl = {};
 for (const [k,d0] of Object.entries(R)) {
   const fwd = lanePts(d0, LANE[k]), d = ptsD(fwd);
-  if (RETURN.has(k)) {
-    const back = lanePts(d0, -LANE[k]).reverse();
-    const r = document.createElementNS(NS,'path');
-    r.setAttribute('d', ptsD(back)); r.setAttribute('class','rt ret '+(k.endsWith('M')?'m':'d'));
-    $('#routes').appendChild(r); rEl[k+'R'] = r; r._len = r.getTotalLength();
-    r.style.strokeDasharray = r._len; r.style.strokeDashoffset = r._len;
-    // otobüs döngüsü: hattın gerçek GTFS güzergâhı başlangıç noktasının ötesinden gelir, son duraktan döner,
-    // başlangıcı geçip yoluna devam eder (Kemer/Kozağaç son durak değil). Yürüyüş kısmında otobüs yok.
-    const bd = (M.bus && M.bus[k]) || d0;
+  if (RETURN.has(k) && M.bus && M.bus[k]) {
+    // otobüs yalnızca binilen kesimde (biniş durağı → Spor Salonu) gider; uçlarda silinip belirir.
+    // Başlangıç noktası (ör. Kozağaç) son durak değildir, oraya geri dönüş çizilmez.
     const lp = document.createElementNS(NS,'path');
-    lp.setAttribute('d', ptsD(lanePts(bd, LANE[k])) + ' L' + ptsD(lanePts(bd, -LANE[k]).reverse()).slice(1)); lp.setAttribute('fill','none');
+    lp.setAttribute('d', ptsD(lanePts(M.bus[k], LANE[k]))); lp.setAttribute('fill','none');
     $('#routes').appendChild(lp); lp._len = lp.getTotalLength(); loopEl[k] = lp;
   }
   const p = document.createElementNS(NS,'path');
@@ -449,16 +410,8 @@ for (const [k,d0] of Object.entries(R)) {
 const at = (k,f) => { const p=rEl[k], q=p.getPointAtLength(f*p._len); return [q.x,q.y]; };
 
 // Yer adları ve kapılar
-const pins = $('#pins');
-const addPin = (x,y,cls) => {
-  const g = document.createElementNS(NS,'g');
-  g.innerHTML = `<circle class="ring" cx="${x}" cy="${y}" r="14"/><circle class="${cls}" cx="${x}" cy="${y}" r="14"/>`;
-  pins.appendChild(g);
-};
-addPin(...M.gates.hukuk,'gate'); addPin(...M.gates.ust,'gate'); addPin(...M.closed.bati,'closed');
-for (const [n,[x,y]] of Object.entries(M.places)) if(n!=='Kampüs'){
-  const t=document.createElementNS(NS,'text'); t.setAttribute('x',x); t.setAttribute('y',y-22); t.setAttribute('text-anchor','middle'); t.textContent=n; pins.appendChild(t);
-}
+const PINS = [[...M.gates.hukuk,'var(--mdp)',1],[...M.gates.ust,'var(--mdp)',1],[...M.closed.bati,'var(--dij)',1]];
+const NAMES = Object.entries(M.places).filter(([n])=>n!=='Kampüs');
 
 // ---- Sahneye bağlı arka plan nesneleri ----
 // Her nesne bir sahneye (s) aittir ve o sahnenin k. tıklamasında görünür; a. tıklamada ikinci durumuna geçer.
@@ -468,32 +421,29 @@ const objs = $('#objs');
 function bb(x, y, html, o){
   const b = document.createElement('div');
   b.className = 'bb' + (o.flat ? ' flat' : '');
-  b.style.left = x+'px'; b.style.top = y+'px';
-  b.style.fontSize = (o.size||24)+'px';
-  if (o.z) b.style.setProperty('--z', o.z+'px');
+  b._x = x; b._y = y; b._z = o.z||0; b._size = o.size||24;
   if (o.c) b.style.setProperty('--bc', o.c);
   if (o.d) b.style.setProperty('--d', o.d+'s');
   if (o.stem!=null) b.style.setProperty('--stem', o.stem+'em');
   b.innerHTML = `<div class="bbi">${html}</div>`;
   objs.appendChild(b); return reg(b, o.s, o.k||0);
 }
-function box(x, y, w, d, h, c, o){
-  const b = document.createElement('div'); b.className='bx';
-  Object.assign(b.style, {left:x+'px', top:y+'px', width:w+'px', height:d+'px'});
-  b.style.setProperty('--c', c); if (o.d) b.style.setProperty('--d', o.d+'s');
-  b.innerHTML =
-    `<i style="left:0;top:0;width:${w}px;height:${d}px;transform:translateZ(${h}px)"></i>`+
-    `<i class="f2" style="left:0;top:${-h}px;width:${w}px;height:${h}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`+
-    `<i class="f3" style="left:${-h}px;top:0;width:${h}px;height:${d}px;transform-origin:100% 50%;transform:rotateY(90deg)"></i>`+
-    `<i class="f3" style="left:${w}px;top:0;width:${h}px;height:${d}px;transform-origin:0 50%;transform:rotateY(-90deg)"></i>`+
-    `<i class="f1" style="left:0;top:${d-h}px;width:${w}px;height:${h}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`;
-  objs.appendChild(b); return reg(b, o.s, o.k||0);
-}
-function svgFx(layer, tag, attrs, s, k=0, text){
-  const e = document.createElementNS(NS, tag);
-  for (const [a,v] of Object.entries(attrs)) e.setAttribute(a, v);
-  e.classList.add('fxs'); if (text) e.innerHTML = text;
-  $('#fx'+layer).appendChild(e); return reg(e, s, k);
+// Tuvale çizilen sahne nesneleri: görünürlükleri zamanla 0-1 arasında değişir
+const cfx = [];
+const item = (o, s, k=0, a) => { Object.assign(o, {s, k, a, on:false, t:-1e9, aon:false, at:-1e9}); cfx.push(o); return o; };
+const amt = (on, t, now, dur, delay=0) => reduce ? +on : on ? clamp01((now-t-delay)/dur) : 1 - clamp01((now-t)/300);
+function box(x, y, w, d, h, c, o){ item({type:'box', x, y, w, d, h, c, delay:(o.d||0)*1000}, o.s, o.k); }
+function svgFx(layer, tag, attrs, s, k=0){
+  if (tag === 'rect') { const {x,y,width:w,height:h} = attrs, p = [];
+    for (const [ax,ay,bx,by] of [[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]]) { const n = Math.hypot(bx-ax,by-ay)/46|0;
+      for (let i=0;i<n;i++) p.push(Float32Array.of(ax+(bx-ax)*i/n, ay+(by-ay)*i/n, ax+(bx-ax)*(i+.6)/n, ay+(by-ay)*(i+.6)/n)); }
+    return item({type:'lines', layer, lines:p, w:8, c:attrs.class.includes('next')?'var(--mdp)':'var(--dij)'}, s, k); }
+  // trafik: yol boyunca noktalar
+  const dots = [];
+  for (const p of parsePath(attrs.d)) { let rest = 0;
+    for (let i=2;i<p.length;i+=2) { const dx=p[i]-p[i-2], dy=p[i+1]-p[i-1], L=Math.hypot(dx,dy); let l = rest;
+      for (; l<L; l+=19) dots.push(p[i-2]+dx*l/L, p[i-1]+dy*l/L); rest = l-L; } }
+  return item({type:'dots', layer, dots}, s, k);
 }
 const C = {mdp:'var(--mdp)', dij:'var(--dij)', ink:'var(--ink)'};
 const [hx,hy] = M.gates.hukuk, [ux,uy] = M.gates.ust, [bx_,by_] = M.closed.bati;
@@ -509,12 +459,12 @@ svgFx(2, 'path', {d:R.kemD, class:'traffic'}, 'sorun', 2);
 bb(hx, hy, 'Hukuk kapısı <span class="tag t-open">açık</span>', {s:'kapi', k:1, size:13});
 bb(ux, uy, '2. kapı (Üst) <span class="tag t-open">açık</span><small>çevreyoluna çıkar · otobüslerin son durağı yanında</small>', {s:'kapi', k:2, size:13});
 bb(bx_, by_, 'Batı kapısı <span class="tag t-shut">kapalı</span><small>metro inşaatı · 412 iptal</small>', {s:'kapi', k:3, size:13, c:C.dij});
-svgFx(2, 'path', {d:`M${bx_-26} ${by_-26}l52 52M${bx_+26} ${by_-26}l-52 52`, stroke:'var(--dij)', 'stroke-width':9, 'stroke-linecap':'round'}, 'kapi', 3);
+item({type:'cross', x:bx_, y:by_}, 'kapi', 3);
 
 // Veri: üç katman, her tıklamada biri havaya kalkar
 // Katman adları ekrana dönük etiketler: düz durur, katmanla birlikte yükselir.
 bb(1080, 1180, '1 · Yol ağı<small>OpenStreetMap · OSMnx</small>', {s:'veri', k:1, size:72, stem:.6, c:C.ink}).classList.add('lz0');
-bb(1500, 1180, '2 · Toplu taşıma<small>ESHOT · İZBAN · Metro · Tramvay</small>', {s:'veri', k:2, size:72, stem:.6, c:C.mdp}).classList.add('lz1');
+bb(1200, 1180, '2 · Toplu taşıma<small>ESHOT · İZBAN · Metro · Tramvay</small>', {s:'veri', k:2, size:72, stem:.6, c:C.mdp}).classList.add('lz1');
 bb(1820, 1180, '3 · Trafik<small>İZUM · 72.967 ölçüm</small>', {s:'veri', k:3, size:72, stem:.6, c:C.dij}).classList.add('lz2');
 svgFx(2, 'path', {d:M.major, class:'traffic'}, 'veri', 3);
 
@@ -549,13 +499,7 @@ bb(onD.x, onD.y, '<span style="color:var(--mdp)">aktarma tutar</span><br><span s
   bb(mx, my, '<small>MDP ajanı · ESHOT 515</small><span class="n">74,0</span> dk · kötü gün 82,3', {s:'kars', k:2, size:28, c:C.mdp}); }
 
 // Ölçüm: her kare bir gün; geç kalınan günler yükselir
-function grid(x, y, s, a, lateSet, mdp){
-  const g = document.createElement('div'); g.className = 'grid3' + (mdp?' mdp':'');
-  g.style.left=x+'px'; g.style.top=y+'px';
-  let h=''; for (let i=0;i<300;i++){ const c=i%20, r=Math.floor(i/20);
-    h += `<div class="tl${lateSet && lateSet.has(i)?' late':''}" style="left:${c*16}px;top:${r*16}px;--i:${i}">${lateSet && lateSet.has(i)?'<b></b>':''}</div>`; }
-  g.innerHTML = h; objs.appendChild(g); return reg(g, s, 0, a);
-}
+function grid(x, y, s, a, lateSet, mdp){ item({type:'grid', x, y, late:lateSet, mdp}, s, 0, a); }
 { const late=new Set(); let seed=7; while(late.size<75){ seed=(seed*16807)%2147483647; late.add(seed%300); }
   grid(880, 980, 'olcum', 1, late, false);
   grid(1230, 980, 'olcum', 2, null, true);
@@ -624,41 +568,44 @@ const steps = [];
 scenes.forEach((sc,i)=>{ for(let k=0;k<=sc.parts;k++) steps.push([i,k]); });
 
 // Rotaları göster/gizle, çizerek getir
-function showRoutes(list, nobus){
-  for (const [k,p] of Object.entries(rEl)) {
-    const on = list.includes(k) || (k.endsWith('R') && list.includes(k.slice(0,-1)));
-    if (on && !p.classList.contains('on')) {
-      p.style.transition='none'; p.style.strokeDasharray=p._len; p.style.strokeDashoffset=p._len;
-      p.getBoundingClientRect();
-      p.classList.add('on');
-      p.style.transition='stroke-dashoffset 1.8s cubic-bezier(.65,.02,.2,1) .5s, opacity .6s';
-      p.style.strokeDashoffset=0;
-      if (k.endsWith('D') || k==='kemDR' || k==='kozDR') setTimeout(()=>{ if(p.classList.contains('on')){p.style.transition='opacity .6s';p.style.strokeDasharray='16 12';p.style.strokeDashoffset=0;} }, 2400);
-    } else if (!on) p.classList.remove('on');
-  }
+const RT = {};
+for (const [k,p] of Object.entries(rEl)) { const n = Math.ceil(p._len/4), a = new Float32Array(2*(n+1));
+  for (let i=0;i<=n;i++){ const q = p.getPointAtLength(p._len*i/n); a[2*i]=q.x; a[2*i+1]=q.y; }
+  RT[k] = {pts:[a], n, on:false, t:-1e9, dash:k.endsWith('D'), c:k.endsWith('M')?'var(--mdp)':'var(--dij)', w:k.endsWith('M')?12:9}; }
+function showRoutes(list, nobus, now, cut){
+  for (const [k,r] of Object.entries(RT)) { const on = list.includes(k); if (on !== r.on || (cut && on)) { r.on = on; r.t = cut && !on ? -1e9 : now; } else if (cut) r.t = -1e9; }
   setFleet(nobus ? [] : list);
 }
-
-const map = $('#map'), world = $('#world');
-function camera(c){
-  // scale3d: yükseklikler de ölçeklenir, ekrana dönük etiketler basık/ince görünmez
-  map.style.transform = `rotateX(${c.rx}deg) rotateZ(${c.rz}deg) scale3d(${c.s},${c.s},${c.s}) translate(${-c.x}px,${-c.y}px)`;
-  map.style.setProperty('--s', c.s);
-  map.style.setProperty('--rz', c.rz); map.style.setProperty('--rx', c.rx);
+const veil = $('#veil');
+let viewScene = -1, camT = 0, gates = false, wakeUntil = 0;
+const lift = [{on:false,t:-1e9},{on:false,t:-1e9}];
+const wake = ms => { wakeUntil = Math.max(wakeUntil, performance.now()+ms); };
+const liftZ = (i, now) => { const l = lift[i], p = reduce ? 1 : ease((now-l.t)/1400); return (l.on ? p : 1-p)*(i+1)*.15*V.h/V.s; };
+// Etiketler düz (2B) yazıdır; yeri ve boyu izdüşümden hesaplanır
+function placeLabels(now){
+  for (const e of fx) { if (!e.classList.contains('v')) continue;
+    const z = e.classList.contains('lz1') ? liftZ(0,now) : e.classList.contains('lz2') ? liftZ(1,now) : e._z;
+    const p = pr(e._x, e._y, z);
+    e.style.left = p[0].toFixed(1)+'px'; e.style.top = p[1].toFixed(1)+'px'; e.style.fontSize = (e._size*p[2]).toFixed(2)+'px'; }
 }
-
-// Harita, açıklama kartının sağında kalan boş alana ortalanır ve ekran küçükse küçülür
-function fitWorld(){
-  const st = document.getElementById('stage');
-  if (innerWidth <= 760){ world.style.left=''; world.style.transform=''; st.style.perspectiveOrigin=''; return; }
-  const pr = Math.min(Math.max(16, innerWidth*.035), 64) + Math.min(440, innerWidth*.36);
-  const free = innerWidth - pr, cx = pr + free/2;
-  const k = Math.min(1, free/900, innerHeight/800);
-  world.style.left = cx+'px';
-  world.style.transform = `scale3d(${k},${k},${k})`;
-  st.style.perspectiveOrigin = `${cx}px 30%`;
+// Durak değişince harita kısa bir solmanın arkasında yeni görünüme geçer; aynı durakta yalnızca nesneler eklenir
+function applyView(){
+  const [si,k] = steps[cur], sc = scenes[si], now = performance.now(), cut = viewScene !== si;
+  if (cut) { viewScene = si; setView(sc.cam, sc.t==='veri'); drawRoads(); }
+  showRoutes(Array.isArray(sc.routes[0]) ? sc.routes[Math.min(k, sc.routes.length-1)] : sc.routes, sc.nobus, now, cut);
+  for (const e of fx) e.classList.toggle('v', e.dataset.s === sc.t && k >= +e.dataset.k);
+  for (const o of cfx) {
+    const on = o.s === sc.t && k >= o.k, a = on && o.a != null && k >= o.a;
+    if (on !== o.on) { o.on = on; o.t = cut && !on ? -1e9 : now; }
+    if (a !== o.aon) { o.aon = a; o.at = cut && !a ? -1e9 : now; }
+  }
+  [sc.t==='veri' && k>=2, sc.t==='veri' && k>=3].forEach((on,i)=>{ const l = lift[i]; if (l.on !== on) { l.on = on; l.t = cut && !on ? -1e9 : now; } });
+  gates = !!sc.gates;
+  document.body.classList.toggle('rain', !!sc.rain && k>=1);
+  placeLabels(now); wake(4200);
 }
-fitWorld(); addEventListener('resize', fitWorld);
+addEventListener('resize', () => { if (viewScene < 0) return; const sc = scenes[viewScene]; setView(sc.cam, sc.t==='veri'); drawRoads(); placeLabels(performance.now()); wake(100); });
+document.fonts?.ready.then(() => wake(100));
 
 // Adım değişimi
 const panel = $('#panel');
@@ -681,20 +628,9 @@ function render(i){
   if (sceneChanged && curScene !== -1) { panel.classList.add('out'); clearTimeout(swapT); swapT=setTimeout(apply, 420); }
   else if (!swapT || panel.dataset.scene === String(si)) apply();
   curScene = si;
-  camera(sc.cam);
-  const rl = Array.isArray(sc.routes[0]) ? sc.routes[Math.min(k, sc.routes.length-1)] : sc.routes;
-  showRoutes(rl, sc.nobus);
-  for (const e of fx) {
-    const on = e.dataset.s === sc.t && k >= +e.dataset.k;
-    e.classList.toggle('v', on);
-    if (e.dataset.a) e.classList.toggle('a', on && k >= +e.dataset.a);
-  }
-  const b = document.body.classList;
-  b.toggle('up1', sc.t==='veri' && k>=2);
-  b.toggle('up2', sc.t==='veri' && k>=3);
-  b.toggle('gates', !!sc.gates);
-  b.toggle('veri', sc.t==='veri');
-  b.toggle('rain', !!sc.rain && k>=1);
+  clearTimeout(camT);
+  if (viewScene === -1 || viewScene === si || reduce) { veil.classList.remove('on'); applyView(); }
+  else { veil.classList.add('on'); fx.forEach(e=>e.classList.remove('v')); camT = setTimeout(()=>{ applyView(); requestAnimationFrame(()=>veil.classList.remove('on')); }, 300); }
   stopsEl.querySelectorAll('button').forEach((bt,n)=>{ bt.classList.toggle('done', n<si); bt.classList.toggle('now', n===si); bt.setAttribute('aria-current', n===si?'step':'false'); });
   $('#fill').style.width = (si/(scenes.length-1)*100)+'%';
   $('#count').textContent = `Durak ${si+1}/${scenes.length} · ${sc.name}`;
@@ -730,60 +666,139 @@ function toggleFs(){ try{ document.fullscreenElement ? document.exitFullscreen()
 $('#fs').addEventListener('click', e => { e.stopPropagation(); toggleFs(); });
 
 // Canlı arka plan: imleçle hafif 3B eğilme, rotada ilerleyen otobüs, sınır sahnesinde yağmur
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rain=$('#rain'), rc=rain.getContext('2d');
 // Sınırlar durağında yavaş yağan kar (göz yormaz)
 const drops = Array.from({length:110},()=>({x:Math.random(), y:Math.random(), v:.025+Math.random()*.035, r:.6+Math.random()*1.4, ph:Math.random()*6.3}));
-// Araç filosu: görünen her rotada ilerleyen küçük 3B otobüsler (araba sahnelerinde arabalar).
-// Yalnızca transform değişir; harita yeniden çizilmez.
-const fleetEl = $('#fleet'), fleet = [];
-function makeVeh(car){
-  // Kutu değil, otobüs: camlı yanlar, tekerlekler, ön cam ve farlar, tavanda klima kutusu.
-  const L = car?40:74, W = car?20:24, H = car?16:24, v = document.createElement('div');
-  v.className = 'veh'+(car?' car':'');
-  v.innerHTML =
-    `<i class="sh" style="left:${-L/2+3}px;top:${-W/2+5}px;width:${L+4}px;height:${W}px"></i>`+
-    `<i class="sdA" style="left:${-L/2}px;top:${-W/2-H}px;width:${L}px;height:${H}px;transform-origin:50% 100%;transform:rotateX(-90deg)"></i>`+
-    `<i class="sdB" style="left:${-L/2}px;top:${W/2}px;width:${L}px;height:${H}px;transform-origin:50% 0;transform:rotateX(90deg)"></i>`+
-    `<i class="bk" style="left:${-L/2-H}px;top:${-W/2}px;width:${H}px;height:${W}px;transform-origin:100% 50%;transform:rotateY(90deg)"></i>`+
-    `<i class="fr" style="left:${L/2}px;top:${-W/2}px;width:${H}px;height:${W}px;transform-origin:0 50%;transform:rotateY(-90deg)"></i>`+
-    `<i class="tp" style="left:${-L/2}px;top:${-W/2}px;width:${L}px;height:${W}px;transform:translateZ(${H}px)"></i>`;
-  fleetEl.appendChild(v); return v;
-}
+// Araç filosu: görünen her rotada ilerleyen küçük 3B otobüsler (araba sahnelerinde arabalar)
+let fleet = [];
 function setFleet(list){
-  const want = [];
-  list.forEach((k,ri)=>{ const car = k.startsWith('car'), n = car ? 1 : 2;
-    for (let j=0;j<n;j++) want.push({k, car, ph:j/n + ri*.23}); });  // rotalar arası faz farkı: otobüsler üst üste binmez
-  while (fleet.length < want.length) fleet.push({el:null});
-  fleet.forEach((f,i)=>{
-    const w = want[i];
-    if (!w) { if (f.el) f.el.classList.remove('on'); f.p = null; return; }
-    if (!f.el || f.car !== w.car) { if (f.el) f.el.remove(); f.el = makeVeh(w.car); }
-    Object.assign(f, {p:loopEl[w.k] || rEl[w.k], vis:rEl[w.k], car:w.car, ph:w.ph, ang:null});
-    f.el.style.setProperty('--c', w.k.endsWith('M') ? 'var(--mdp)' : 'var(--dij)');
-  });
+  const old = fleet; fleet = [];
+  list.forEach((k,ri)=>{ const car = k.startsWith('car'), n = car ? 1 : 2;  // rotalar arası faz farkı: otobüsler üst üste binmez
+    for (let j=0;j<n;j++) fleet.push(old.find(f=>f.k===k && f.j===j) || {k, j, car, p:loopEl[k] || rEl[k], ph:j/n + ri*.23, ang:null, lastD:0}); });
 }
-function moveFleet(t){
+const sampleCache = new WeakMap();
+function samples(p){
+  let s = sampleCache.get(p); if (s) return s;
+  const L = p._len, n = Math.max(2, Math.ceil(L/2)), a = new Float32Array(2*(n+1));
+  for (let i=0;i<=n;i++){ const q = p.getPointAtLength(L*i/n); a[2*i]=q.x; a[2*i+1]=q.y; }
+  s = {a, n, L}; sampleCache.set(p, s); return s;
+}
+function ptAt(s, d){ const f = Math.max(0, Math.min(1, d/s.L))*s.n, i = Math.min(s.n-1, f|0), u = f-i, a = s.a;
+  return {x:a[2*i]+(a[2*i+2]-a[2*i])*u, y:a[2*i+1]+(a[2*i+3]-a[2*i+1])*u}; }
+// Kutu değil, otobüs: camlı yanlar, tekerlekler, ön cam ve farlar
+function drawVeh(c, f, x, y, z, ang, alpha){
+  const L = f.car?40:74, W = f.car?20:24, H = f.car?16:24, ca = Math.cos(ang), sa = Math.sin(ang);
+  const P = (u,v,h) => pr(x+u*ca-v*sa, y+u*sa+v*ca, z+h);
+  const body = f.k.endsWith('M') ? 'var(--mdp)' : 'var(--dij)', B = col(body), D = mix(body,62,'#000'), G = '#BFD6F2', T = mix(body,88,'#fff'), T2 = mix(body,70,'#fff');
+  c.globalAlpha = alpha;
+  poly(c, [P(-L/2+3,-W/2+5,0),P(L/2+7,-W/2+5,0),P(L/2+7,W/2+5,0),P(-L/2+3,W/2+5,0)], 'rgba(0,0,0,.4)');
+  // yüz: F(a,b) a=boy, b=yükseklik (0-1)
+  const face = (F, paint) => { const q = [F(0,0),F(1,0),F(1,1),F(0,1)]; if (q.some(p=>!p[2]) || area(q) >= 0) return;
+    poly(c, q, B); paint((a0,a1,b0,b1,fill) => poly(c, [F(a0,b0),F(a1,b0),F(a1,b1),F(a0,b1)], fill)); };
+  const side = F => face(F, r => {
+    if (f.car) r(.22,.76,.5,.92,G);
+    else { r(0,1,0,.3,D); for (let i=0;i<5;i++) r(.04+i*.19,.2+i*.19,.34,.82,G); }
+    const R = (f.car?4:6)/H, q = (f.car?4:6)/L;
+    for (const a of [.18,.82]) poly(c, Array.from({length:12},(_,i)=>F(a+Math.cos(i*.5236)*q, R*.8+Math.sin(i*.5236)*R)), '#0B0C0E'); });
+  side((a,b)=>P(-L/2+a*L, W/2, b*H)); side((a,b)=>P(L/2-a*L, -W/2, b*H));
+  face((a,b)=>P(L/2, W/2-a*W, b*H), r => { r(0,1,0,.12,D); r(.08,.3,.14,.28,'#FFE27A'); r(.7,.92,.14,.28,'#FFE27A'); r(.06,.94,.36,.88,G); });
+  face((a,b)=>P(-L/2, -W/2+a*W, b*H), r => { r(0,1,0,.12,D); r(.08,.26,.14,.26,'#E5402A'); r(.74,.92,.14,.26,'#E5402A'); r(.1,.9,.55,.85,mix('#BFD6F2',60,'#000')); });
+  poly(c, [P(-L/2,-W/2,H),P(L/2,-W/2,H),P(L/2,W/2,H),P(-L/2,W/2,H)], T);
+  poly(c, [P(-L*.28,-W*.36,H),P(-L*.02,-W*.36,H),P(-L*.02,W*.36,H),P(-L*.28,W*.36,H)], T2);
+  c.globalAlpha = 1;
+}
+function drawFleet(c, t, z, now){
+  const vs = [];
   for (const f of fleet) {
-    if (!f.p) continue;
-    if (!f.vis.classList.contains('on')) { f.el.classList.remove('on'); continue; }
-    const L = f.p._len, sp = f.car ? 170 : 120, d = ((t*sp/L + f.ph) % 1) * L;
-    const a = f.p.getPointAtLength(d), p0 = f.p.getPointAtLength(Math.max(0, d-14)), p1 = f.p.getPointAtLength(Math.min(L, d+14));
+    const S = samples(f.p), L = S.L, sp = f.car ? 170 : 120, d = ((t*sp/L + f.ph) % 1) * L;
+    const a = ptAt(S, d), p0 = ptAt(S, d-14), p1 = ptAt(S, d+14);
     // yön, ileri-geri noktalardan ve yumuşatılarak: köşelerde ani dönüş/titreme olmaz
     let ang = Math.atan2(p1.y-p0.y, p1.x-p0.x);
     if (f.ang != null && d > f.lastD) { let da = ang - f.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); ang = f.ang + da*.18; }
     f.ang = ang; f.lastD = d;
-    f.el.style.transform = `translate3d(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px,3px) rotate(${ang.toFixed(3)}rad)`;
     // başlangıç noktası (ör. Kozağaç) son durak değil: otobüs orada dönmez, yoluna devam ediyormuş gibi silinir/belirir
-    f.el.style.setProperty('--fo', Math.max(0, Math.min(1, d/90, (L-d)/90)).toFixed(2));
-    f.el.classList.add('on');
+    const al = Math.min(1, d/90, (L-d)/90)*amt(true, RT[f.k].t, now, 500), q = pr(a.x, a.y, z);
+    if (al > .01 && q[2]) vs.push([q[1], f, a, ang, al]);
+  }
+  vs.sort((a,b)=>a[0]-b[0]).forEach(([,f,a,ang,al]) => drawVeh(c, f, a.x, a.y, z, ang, al));
+}
+function drawBox(c, x, y, w, d, z, h, color){
+  const P = (u,v,e) => pr(x+u, y+v, z+e);
+  const side = (q, p) => { if (!q.some(p=>!p[2]) && area(q) < 0) poly(c, q, mix(color, p, '#000')); };
+  side([P(0,0,0),P(0,d,0),P(0,d,h),P(0,0,h)], 66); side([P(w,d,0),P(w,0,0),P(w,0,h),P(w,d,h)], 66);
+  side([P(w,0,0),P(0,0,0),P(0,0,h),P(w,0,h)], 60); side([P(0,d,0),P(w,d,0),P(w,d,h),P(0,d,h)], 78);
+  poly(c, [P(0,0,h),P(w,0,h),P(w,d,h),P(0,d,h)], col(color));
+}
+function drawGrid(c, o, now){
+  const a = amt(o.aon, o.at, now, 700), tile = col('var(--tile)'), blue = col('var(--mdp)');
+  for (let i=0;i<300;i++) {
+    const g = ease(amt(o.on, o.t, now, 700, i*1.4)); if (g < .01) continue;
+    const x = o.x+(i%20)*16+6.5*(1-g), y = o.y+(i/20|0)*16+6.5*(1-g), w = 13*g, q = () => [pr(x,y,0),pr(x+w,y,0),pr(x+w,y+w,0),pr(x,y+w,0)];
+    if (o.late && o.late.has(i) && a > 0) { drawBox(c, x, y, w, w, 0, 14*ease(a), 'var(--dij)'); continue; }
+    poly(c, q(), tile);
+    if (o.mdp && a > 0) { c.globalAlpha = a; poly(c, q(), blue); c.globalAlpha = 1; }
   }
 }
-// Yalnızca küçük öğeler hareket eder (otobüs noktaları, yağmur); harita her karede yeniden çizilmez.
-let t0 = performance.now(), last = t0, rw = 0, rh = 0, rcol = '';
+// Havalanan katmanın yarı saydam tabakası (yalnızca Veri durağı)
+function drawSheet(c, z, alpha, color, p){
+  if (alpha <= 0) return;
+  const o = pr(1000,674,z), u = pr(1100,674,z), v = pr(1000,774,z); if (!o[2]||!u[2]||!v[2]) return;
+  c.save(); c.globalAlpha = alpha;
+  c.transform((u[0]-o[0])/100,(u[1]-o[1])/100,(v[0]-o[0])/100,(v[1]-o[1])/100,o[0],o[1]); c.scale(1, 1948/2800);
+  const g = c.createRadialGradient(0,0,0,0,0,1736), m = mix(color, p, 'var(--paper)');
+  g.addColorStop(0,m); g.addColorStop(.4,m); g.addColorStop(1,'rgba(251,250,246,0)');
+  c.globalAlpha = alpha*.8; c.fillStyle = g; c.fillRect(-1400,-1400,2800,2800); c.restore();
+}
+function drawItems(c, layer, z, now){
+  for (const o of cfx) {
+    if (o.layer !== layer) continue;
+    const v = amt(o.on, o.t, now, 700); if (v <= 0) continue;
+    c.globalAlpha = v;
+    if (o.type === 'lines') strokeLines(c, o.lines, o.w, z, col(o.c));
+    else if (o.type === 'dots') { c.fillStyle = col('var(--dij)'); c.beginPath();
+      for (let i=0;i<o.dots.length;i+=2) { const p = pr(o.dots[i], o.dots[i+1], z); if (!p[2] || p[0]<-9 || p[1]<-9 || p[0]>V.w+9 || p[1]>V.h+9) continue;
+        const r = Math.max(1, 3.8*p[2]); c.moveTo(p[0]+r, p[1]); c.arc(p[0], p[1], r, 0, 6.2832); }
+      c.fill(); }
+    c.globalAlpha = 1;
+  }
+}
+function drawLive(now, t){
+  const c = lc, z1 = liftZ(0, now), z2 = liftZ(1, now), full = .3*V.h/V.s;
+  c.setTransform(V.dpr,0,0,V.dpr,0,0); c.clearRect(0,0,V.w,V.h);
+  drawItems(c, 0, 0, now);
+  drawSheet(c, z1, z1/(full/2), 'var(--mdp)', 22);
+  for (const r of Object.values(RT)) {
+    const el = now - r.t, al = r.on ? 1 : 1 - clamp01(el/500); if (al <= 0) continue;
+    const n = reduce || !r.on ? r.n : r.n*ease((el-300)/1800), dash = r.dash && (reduce || !r.on || el > 2100);
+    c.globalAlpha = al; strokeLines(c, r.pts, r.w, z1, col(r.c), null, i => i < n && !(dash && i%7 > 3)); c.globalAlpha = 1;
+  }
+  drawFleet(c, t, z1+3, now);
+  drawSheet(c, z2, z2/full, 'var(--dij)', 20);
+  drawItems(c, 2, z2, now);
+  for (const [x,y,color] of PINS) {
+    if (gates && !reduce) { const p = (now%2200)/2200, q = ring(x, y, z2, 14+56*(1-(1-p)*(1-p)));
+      if (q.every(p=>p[2])) { c.globalAlpha = .9*(1-p); c.strokeStyle = col('var(--mdp)'); c.lineWidth = 2.5; c.beginPath(); q.forEach((p,i)=> i ? c.lineTo(p[0],p[1]) : c.moveTo(p[0],p[1])); c.closePath(); c.stroke(); c.globalAlpha = 1; } }
+    poly(c, ring(x, y, z2, 17), col('var(--paper)')); poly(c, ring(x, y, z2, 12), col(color));
+  }
+  // kapalı kapının çarpısı
+  for (const o of cfx) if (o.type === 'cross') { const v = amt(o.on, o.t, now, 700); if (v > 0) { c.globalAlpha = v;
+    strokeLines(c, [Float32Array.of(o.x-26,o.y-26,o.x+26,o.y+26), Float32Array.of(o.x+26,o.y-26,o.x-26,o.y+26)], 9, z2, col('var(--dij)')); c.globalAlpha = 1; } }
+  c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = col('var(--land)'); c.fillStyle = col('var(--ink)');
+  for (const [n,[x,y]] of NAMES) { const p = pr(x, y-22, z2); if (!p[2]) continue;
+    const fs = Math.max(11, Math.min(24, 26*p[2])); c.font = `600 ${fs.toFixed(1)}px Barlow,Arial,sans-serif`; c.lineWidth = fs*.25; const ty = p[1] + (n==='Şirinyer' ? fs*.5 : 0); c.strokeText(n, p[0], ty); c.fillText(n, p[0], ty); }
+  for (const o of cfx) if (o.type === 'grid' && (o.on || now-o.t < 400)) drawGrid(c, o, now);
+  const bs = []; for (const o of cfx) if (o.type === 'box') { const g = ease(amt(o.on, o.t, now, 1300, o.delay)); if (g > .002) bs.push([Math.abs(pr(o.x+o.w/2, o.y, 0)[0]-V.ox), o, g]); }
+  bs.sort((a,b)=>b[0]-a[0]).forEach(([,o,g]) => drawBox(c, o.x, o.y, o.w, o.d, 0, o.h*g, o.c));
+}
+// Hareket yoksa tuval yeniden çizilmez
+let last = performance.now(), rw = 0, rh = 0, rcol = '', fclock = reduce ? 4 : 0;
 function tick(now){
-  const dt = Math.min(.05, (now-last)/1000); last = now;
-  moveFleet(reduce ? 4 : (now-t0)/1000);
+  const dt = Math.min(.05, Math.max(0, now-last)/1000); last = now;
+  if (viewScene >= 0 && (now < wakeUntil || (!reduce && (fleet.length || gates)))) {
+    if (!reduce) fclock += dt;
+    drawLive(performance.now(), fclock);
+    if (now - Math.max(lift[0].t, lift[1].t) < 1600) placeLabels(now);
+  }
   if (document.body.classList.contains('rain') && !reduce) {
     if (rw !== innerWidth>>1 || rh !== innerHeight>>1) { rw = rain.width = innerWidth>>1; rh = rain.height = innerHeight>>1; rcol = ''; } // yarı çözünürlük, CSS ile tam ekrana gerilir
     if (!rcol) { const p=document.createElement('i'); p.style.color='var(--ink)'; document.body.appendChild(p); rcol=getComputedStyle(p).color||'#1F55E8'; p.remove(); }
