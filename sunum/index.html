@@ -633,7 +633,8 @@ function render(i){
   stopsEl.querySelectorAll('button').forEach((bt,n)=>{ bt.classList.toggle('done', n<si); bt.classList.toggle('now', n===si); bt.setAttribute('aria-current', n===si?'step':'false'); });
   $('#fill').style.width = (si/(scenes.length-1)*100)+'%';
   $('#count').textContent = `Durak ${si+1}/${scenes.length} · ${sc.name}`;
-  if (location.hash !== '#adim-'+(i+1)) history.replaceState(null,'','#adim-'+(i+1));
+  // Gömülü görüntüleyicide (about:srcdoc) adres değiştirilemez; o durumda sessizce geçilir
+  try { if (location.hash !== '#adim-'+(i+1)) history.replaceState(null,'','#adim-'+(i+1)); } catch (_) {}
 }
 const stopsEl = $('#stops');
 stopsEl.innerHTML = scenes.map((s,n)=>`<button type="button" data-s="${n}" aria-label="${s.name}"><span>${s.name}</span></button>`).join('');
