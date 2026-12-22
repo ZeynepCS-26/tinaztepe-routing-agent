@@ -170,6 +170,17 @@ class DelayMatrix:
     def _key(self, time_min: float) -> Tuple[str, int]:
         return (self.day_type, int(time_min // 60) % 24)
 
+    def eshot_relative_multiplier(self, time_min: float) -> float:
+        """ESHOT araç içi göreli trafik çarpanı: (baz_m(t) / açık_hava_günlük_ort) * hava_katsayısı.
+
+        Hava etkisi günlük ortalamaya bölünmeden ayrı uygulanır; böylece yağmur/fırtına
+        2,5 üst sınırıyla sadeleşip otobüsü hızlandırmaz (açık < yağmur < fırtına korunur).
+        """
+        base_t = self.traffic[self._key(time_min)]
+        mean_base = sum(self.traffic[(self.day_type, h)] for h in range(24)) / 24.0
+        w_traffic, _ = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))
+        return (base_t / (mean_base if mean_base > 0 else 1.0)) * w_traffic
+
     def traffic_multiplier(self, time_min: float, edge: dict) -> float:
         """Trafik hız çarpanı (1.0 - 2.5): hız/sayım verisinden gelir (kaza sayısı kullanılmaz)."""
         w_traffic, _ = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))

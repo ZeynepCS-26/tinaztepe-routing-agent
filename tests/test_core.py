@@ -276,6 +276,59 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(len(connected_goal), 25)
         self.assertNotIn(far, connected_goal)
 
+    def test_eshot_weather_monotonic_and_night_floor(self):
+        """18:00'de ESHOT süresi açık < yağmur < fırtına olmalı; gece 0,85 altına düşmemeli."""
+        g = nx.MultiDiGraph()
+        g.add_edge("B1", "B2", mode="transit", line="ESHOT 304",
+                   walk_min=0.0, wait_min=0.0, in_vehicle_min=10.0, delay_risk=0.0)
+        act = TinaztepeAction(ActionType.BOARD, "B2", 0)
+
+        def eshot_exp(weather: str, hour: float) -> float:
+            dm = DelayMatrix(day_type="weekday", weather=weather, live_overlay=None)
+            t_fn, d_fn, h_fn = dm.agent_functions_full()
+            ag = RoutingMDPAgent(g, goal_node="B2", traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+            outs = ag.get_transition_states_and_probs(TinaztepeMDPState("B1", hour * 60.0, "transit"), act)
+            return sum(p * c for _, p, c in outs)
+
+        c_clear = eshot_exp("clear", 18.0)
+        c_rain = eshot_exp("rain", 18.0)
+        c_storm = eshot_exp("storm", 18.0)
+        self.assertLess(c_clear, c_rain)
+        self.assertLess(c_rain, c_storm)
+
+        c_night = eshot_exp("clear", 3.0)
+        self.assertGreaterEqual(c_night, 8.5)  # 0.85 alt sınır (0.63 gibi aşırı hızlanma yok)
+        self.assertLess(c_night, 10.0)
+
+    def test_distributional_evaluator_handles_hour_cliff(self):
+        """_evaluate_edges saat sınırında ortalama-saat (Jensen) sapması üretmeden tam beklentiyi hesaplar."""
+        from core.planner import _evaluate_edges
+        g = nx.MultiDiGraph()
+        # 1. adım: 18:50'de biniş (p=0.8 -> 5 dk => 18:55; p=0.2 -> 12.5 dk => 19:02.5)
+        g.add_edge("S", "B1", mode="transit", line="İZBAN", walk_min=0.0, wait_min=5.0,
+                   in_vehicle_min=0.0, delay_risk=0.2)
+        # 2. adım: 18:xx'te 20 dk, 19:xx'te 10 dk süren kenar
+        g.add_edge("B1", "B2", mode="transit", line="ESHOT 390", walk_min=0.0, wait_min=0.0,
+                   in_vehicle_min=10.0, delay_risk=0.0)
+
+        def step_traffic(t_min: float, _e: dict) -> float:
+            return 2.0 if int(t_min // 60) % 24 == 18 else 1.0
+
+        ag = RoutingMDPAgent(
+            g, goal_node="B2",
+            traffic_fn=step_traffic,
+            delay_fn=lambda _t, _e: 0.2,
+            heavy_prob_fn=lambda _t, _e, _m: 0.5,
+        )
+        # 18:50 başlangıç: %80 olasılıkla 18:55'te (h=18), %20 olasılıkla 19:03'te (h=19) 2. kenara girer
+        ev = _evaluate_edges(ag, g, [("S", "B1", 0), ("B1", "B2", 0)], 18 * 60 + 50, "transit")
+        c18 = sum(p * c for _, p, c in ag.get_transition_states_and_probs(
+            TinaztepeMDPState("B1", 18 * 60 + 55, "transit"), TinaztepeAction(ActionType.BOARD, "B2", 0)))
+        c19 = sum(p * c for _, p, c in ag.get_transition_states_and_probs(
+            TinaztepeMDPState("B1", 19 * 60 + 3, "transit"), TinaztepeAction(ActionType.BOARD, "B2", 0)))
+        expected_exact = (0.8 * 5.0 + 0.2 * 12.5) + (0.8 * c18 + 0.2 * c19)
+        self.assertAlmostEqual(ev, expected_exact, places=4)
+
 
 class GtfsGateTests(unittest.TestCase):
     """Gerçek ESHOT GTFS verisi varsa: hangi hat hangi kapıya giriyor tutarlı mı?"""

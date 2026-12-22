@@ -207,9 +207,15 @@ class RoutingMDPAgent:
             and float(edge.get("in_vehicle_min", 0.0)) > 0.0
         ):
             m = self.traffic_fn(t, edge)
-            m_rel = m / self._daily_mean_traffic()
-            light = max(0.5, m_rel * 0.85)
-            heavy = min(MAX_TRAFFIC_MULT, m_rel * 1.4)
+            owner = getattr(self.traffic_fn, "__self__", None)
+            if owner is not None and hasattr(owner, "eshot_relative_multiplier"):
+                m_rel = float(owner.eshot_relative_multiplier(t))
+            else:
+                m_rel = m / self._daily_mean_traffic()
+            # Gece sakin saatlerde otobüs tarifeden en fazla ~%15 hızlı olabilir (0.85 alt sınır);
+            # hava durumu (açık < yağmur < fırtına) üst sınır kırpmasında tekdüze artar.
+            light = min(MAX_TRAFFIC_MULT, max(0.85, m_rel * 0.85))
+            heavy = min(MAX_TRAFFIC_MULT, max(0.95, m_rel * 1.4))
             if self.heavy_prob_fn is not None:
                 p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m)))
             else:

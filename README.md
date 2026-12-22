@@ -2,7 +2,8 @@
 
 DEÜ Yapay Zeka dersi dönem projesi. İzmir'in herhangi bir noktasından DEÜ Tınaztepe Kampüsü'ne,
 trafik ve sefer gecikmesi belirsizliği altında **beklenen varış süresini minimize eden**
-MDP (Markov Karar Süreci) tabanlı rotalama ajanı. Araba ve toplu taşıma (ESHOT + İZBAN) desteklenir.
+MDP (Markov Karar Süreci) tabanlı rotalama ajanı. Araba ve çok modlu toplu taşıma
+(ESHOT + İZBAN + İzmir Metro + Tramvay) desteklenir.
 
 ## Klasör yapısı
 
@@ -12,7 +13,7 @@ core/
   mdp_agent.py        # MDP durum-eylem-geçiş modeli, Value Iteration     (K2)
   delay_model.py      # Gün/saat bazlı trafik ve rötar tablosu            (K2, K1 verisiyle değişecek)
   graph_adapter.py    # OSMnx yol grafını ajan sözleşmesine çevirme       (K2)
-  transit_graph.py    # ESHOT/İZBAN GTFS'ten toplu taşıma grafı           (K2)
+  transit_graph.py    # ESHOT/İZBAN/Metro/Tramvay GTFS'ten toplu taşıma grafı (K2)
   planner.py          # Arayüz için tek giriş noktası: plan_route()       (K2)
   data_loader.py      # Buca grafı ve durak okuma                         (K1)
 scripts/
@@ -95,15 +96,21 @@ arşivlerini otomatik olarak hazırlar (~513 MB RAM).
 ## Yöntem (özet)
 
 - **Durum:** (düğüm/durak, günün saati, ulaşım türü). **Eylem:** sür, yürü, bin, aktarma yap.
-- **Geçiş:** her eylemin iki sonucu var: hafif/ağır trafik (araba), zamanında/rötarlı sefer (toplu taşıma).
+- **Geçiş:** arabada hafif/ağır trafik; toplu taşımada biniş/aktarma için zamanında/rötarlı sefer,
+  ESHOT araç içi için ölçekli trafik dalları (raylı araç içi ve yürüme deterministiktir).
 - **Maliyet:** araba `(L/v)·60·m + ışık`; toplu taşıma `yürüme + bekleme·ρ + araç içi + aktarma cezası`.
-- **Çözüm:** Bellman denklemi, Value Iteration. Büyük grafta hedef koridoru alt grafı ve hedefe
-  serbest akış süresi (alt sınır) ile hızlandırılır.
-- **Taban çizgisi:** belirsizlik yok sayılırsa klasik Dijkstra süresi (`free_flow_min`).
+- **Çözüm:** Bellman denklemi, Value Iteration (hedef koridoru alt grafı ve 5 dk zaman kovaları üzerinde
+  geriye doğru öncelikli tarama).
+- **Taban çizgisi:** trafiksiz klasik Dijkstra ve kalkış saatindeki beklenen maliyetli statik Dijkstra.
 
 ## Varsayımlar ve sınırlar
 
-- **Hibrit Trafik Modeli:** Varsayılan olarak İzmir Büyükşehir Belediyesi (İZUM) açık veri portalından oluşturulan **72.967 kayıtlık birleşik veri tabanı** (19.003 ana arter hız/süre ölçümü, 28.484 araç sayımı ve 25.480 kaza/arıza kaydı) kullanılır. Hız çarpanları yalnızca hız/süre ve araç sayımı verilerinden türetilir; kaza kayıtları hız proxy'si olarak değil, yalnızca olay kaynaklı gecikme riskini (`p_heavy`) kalibre etmek için kullanılır. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk içindeki veriler "Canlı Trafik", daha eski kayıtlar ise açıkça "Tarihsel Snapshot" etiketiyle kullanılır.
+- **Tarihsel Trafik Profili (canlı trafik değildir):** Hafta içi `06:00–20:00` baz saatlik çarpanları
+  TomTom Traffic Index İzmir 2025 şehir ortalaması araba sürelerinden (~15,5 dk serbest akışa bölünerek);
+  diğer saatler, hafta sonu ve olay/kaza riski (`p_heavy`) İzmir Büyükşehir Belediyesi (İZUM) açık veri
+  portalındaki **72.967 kayıtlık birleşik veri tabanından** (19.003 ana arter hız/süre ölçümü, 28.484 araç
+  sayımı, 25.480 kaza/arıza kaydı) gelir. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk
+  içindeki veriler "Canlı Trafik", daha eski kayıtlar ise açıkça "Tarihsel Snapshot" etiketiyle kullanılır.
 - Yol ağı: kentsel İzmir (Urla-Menderes-Çiğli-Karşıyaka-Bornova-Buca-Gaziemir). Dışı kapsam dışı.
 - İZBAN takvim verisi eski (2022-2025); sefer düzeni olarak kullanılıyor.
 - Zaman 5 dk çözünürlükte ayrıklaştırılmıştır.

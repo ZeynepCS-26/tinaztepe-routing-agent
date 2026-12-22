@@ -115,20 +115,49 @@ def _edge_coords_car(g: nx.MultiDiGraph, u, v, k: int) -> List[Tuple[float, floa
     return [(g.nodes[u]["y"], g.nodes[u]["x"]), (g.nodes[v]["y"], g.nodes[v]["x"])]
 
 
+def _evaluate_edges(agent: RoutingMDPAgent, g: nx.MultiDiGraph,
+                    edges: List[Tuple[object, object, int]],
+                    start_min: float, mode: str) -> float:
+    """Verilen kenar dizisinin tam olasılıksal beklenen süresini (dk) hesaplar.
+
+    MDP ve klasik Dijkstra rotaları BİREBİR aynı değerlendiriciyle ölçülür: varış
+    zamanı dağılımı 1 dakikalık kovalarda taşınarak saat sınırlarındaki (örn. 18:59 -> 19:00)
+    ortalama-saat sapması (Jensen eşitsizliği) ve 5 dk VI kova farkı ortadan kaldırılır.
+    """
+    dist: Dict[int, float] = {int(round(start_min)): 1.0}
+    total = 0.0
+    for u, v, k in edges:
+        ed = g[u][v][k]
+        a_type = agent._action_type_for(ed)
+        act = TinaztepeAction(a_type, v, k)
+        hour_cache: Dict[int, List[Tuple[float, float]]] = {}
+        new_dist: Dict[int, float] = {}
+        for t_min_i, prob in dist.items():
+            h = (t_min_i // 60) % 24
+            outs = hour_cache.get(h)
+            if outs is None:
+                raw = agent.get_transition_states_and_probs(
+                    TinaztepeMDPState(u, float(t_min_i), mode), act
+                )
+                outs = [(p, c) for _, p, c in raw]
+                hour_cache[h] = outs
+            for p, c in outs:
+                w = prob * p
+                total += w * c
+                nxt_i = int(round(t_min_i + c))
+                new_dist[nxt_i] = new_dist.get(nxt_i, 0.0) + w
+        dist = new_dist
+    return total
+
+
 def _evaluate_dijkstra_path(agent: RoutingMDPAgent, g: nx.MultiDiGraph,
                             path_nodes: list, start_min: float, mode: str) -> float:
     """Klasik Dijkstra'nın seçtiği statik rotanın, o saatteki olasılıksal beklenen süresini hesaplar."""
-    t = start_min
-    total = 0.0
-    for u, v in zip(path_nodes, path_nodes[1:]):
-        best_k, best_d = min(g[u][v].items(), key=lambda kv: kv[1].get("free_min", 1e9))
-        s = TinaztepeMDPState(u, t, mode)
-        a_type = agent._action_type_for(best_d)
-        outs = agent.get_transition_states_and_probs(s, TinaztepeAction(a_type, v, best_k))
-        exp_c = sum(p * c for _, p, c in outs)
-        total += exp_c
-        t += exp_c
-    return total
+    edges = [
+        (u, v, min(g[u][v].items(), key=lambda kv: kv[1].get("free_min", 1e9))[0])
+        for u, v in zip(path_nodes, path_nodes[1:])
+    ]
+    return _evaluate_edges(agent, g, edges, start_min, mode)
 
 
 def _summarize_transit_steps(g: nx.MultiDiGraph, nodes: list, actions: list,
@@ -212,8 +241,13 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
     start = TinaztepeMDPState(origin, hour * 60, "car")
     agent.value_iteration(start, horizon_min=max(45.0, base * 3.0))
     actions = agent.extract_policy(start, max_steps=3000)
-
     nodes = [origin] + [a.target for a in actions]
+    if nodes[-1] != goal:
+        rest = nx.shortest_path(sub, nodes[-1], goal, weight="free_min")
+        for u, v in zip(rest, rest[1:]):
+            bk = min(sub[u][v], key=lambda k: sub[u][v][k].get("free_min", 1e9))
+            actions.append(TinaztepeAction(agent._action_type_for(sub[u][v][bk]), v, bk))
+        nodes = [origin] + [a.target for a in actions]
     coords: List[Tuple[float, float]] = []
     dist_km = 0.0
     motorway_km = 0.0
@@ -231,8 +265,10 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
         seg = _edge_coords_car(g, u, v, bk)
         base_coords.extend(seg if not base_coords else seg[1:])
 
-    exp_min = agent.compute_value(start)[0]
-    base_exp = _evaluate_dijkstra_path(agent, g, dijk_nodes, hour * 60, "car")
+    mdp_edges = [(u, a.target, a.edge_key) for u, a in zip(nodes, actions)]
+    exp_min = _evaluate_edges(agent, sub, mdp_edges, hour * 60, "car")
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    base_exp = _evaluate_dijkstra_path(full_agent, g, dijk_nodes, hour * 60, "car")
     steps = [
         f"Trafik veri kaynağı: {src_label}",
         f"Hedef kapı: {gate.label} (Batı Kapısı metro çalışması nedeniyle kapalı)",
@@ -287,13 +323,20 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     start = TinaztepeMDPState(origin, hour * 60, "transit")
     agent.value_iteration(start, horizon_min=max(60.0, base * 2.0 + 30.0))
     actions = agent.extract_policy(start, max_steps=3000)
-
     nodes = [origin] + [a.target for a in actions]
+    if nodes[-1] != goal:
+        rest = nx.shortest_path(sub, nodes[-1], goal, weight="free_min")
+        for u, v in zip(rest, rest[1:]):
+            bk = min(sub[u][v], key=lambda k: sub[u][v][k].get("free_min", 1e9))
+            actions.append(TinaztepeAction(agent._action_type_for(sub[u][v][bk]), v, bk))
+        nodes = [origin] + [a.target for a in actions]
     coords = [(sub.nodes[n]["lat"], sub.nodes[n]["lon"]) for n in nodes]
     base_coords = [(g.nodes[n]["lat"], g.nodes[n]["lon"]) for n in dijk_nodes]
     steps, lines = _summarize_transit_steps(sub, nodes, actions, arrival)
-    exp_min = agent.compute_value(start)[0]
-    base_exp = _evaluate_dijkstra_path(agent, g, dijk_nodes, hour * 60, "transit")
+    mdp_edges = [(u, a.target, a.edge_key) for u, a in zip(nodes, actions)]
+    exp_min = _evaluate_edges(agent, sub, mdp_edges, hour * 60, "transit")
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    base_exp = _evaluate_dijkstra_path(full_agent, g, dijk_nodes, hour * 60, "transit")
     return RouteResult(
         mode="transit", hour=hour, day_type=day_type, weather=weather,
         entry_gate=entry, gate_key="durak" if dest_stop else gate_key,

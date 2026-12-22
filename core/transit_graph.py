@@ -143,6 +143,12 @@ def load_patterns(gtfs_root: str, day_type: str = "weekday", use_cache: bool = T
     if use_cache and os.path.exists(cache):
         with open(cache, "rb") as f:
             return pickle.load(f)
+    # Taze klonlarda deploy_data/gtfs altındaki repoya kayıtlı önbelleği doğrudan kullan
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    deploy_cache = os.path.join(repo_root, "deploy_data", "gtfs", f"_patterns_v2_{day_type}.pkl")
+    if use_cache and os.path.exists(deploy_cache):
+        with open(deploy_cache, "rb") as f:
+            return pickle.load(f)
     patterns: List[dict] = []
     stop_info: Dict[tuple, Tuple[float, float, str]] = {}
     for src in SOURCES:
