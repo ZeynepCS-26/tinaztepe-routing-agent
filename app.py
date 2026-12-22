@@ -343,7 +343,9 @@ with col_map:
         bounds = []
         for m, r in results.items():
             dash = None if m == "car" else "1 0"
-            if show_baseline and r["baseline_coords"]:
+            same = abs(r["expected_min"] - r["baseline_expected_min"]) < 0.05
+            # Süreler eşitse iki yöntem eşdeğer rota buluyor; ikinci çizgi yalnızca kafa karıştırır
+            if show_baseline and r["baseline_coords"] and not same:
                 folium.PolyLine(r["baseline_coords"], color=COLOR["baseline"], weight=4, opacity=0.8,
                                 dash_array="8 6",
                                 tooltip=f"Klasik Dijkstra ({MODE_TR[m]}): {r['baseline_expected_min']:.1f} dk"
@@ -412,13 +414,22 @@ with st.container():
                           delta_color="inverse", help="MDP ajanının beklenen varış süresi")
                 c2.metric("Dijkstra", f"{r['baseline_expected_min']:.0f} dk",
                           help="Klasik Dijkstra'nın trafiksiz en kısa süreli rotasının o saatteki beklenen süresi")
-                st.markdown(f"**İyileşme:** %{r['improvement_pct']:.1f} "
-                            f"(MDP {r['expected_min']:.1f} dk, Dijkstra {r['baseline_expected_min']:.1f} dk)")
+                if abs(diff) < 0.05:
+                    st.markdown("**Fark yok:** iki yöntem de aynı beklenen süreyi buluyor. Bu yolculukta "
+                                "kaçınılacak riskli bir aktarma yok (aynı rota → aynı sonuç).")
+                    if m == "transit":
+                        st.caption("Ajanın fark yarattığı yolculuklar: Kemer Aktarma Merkezi (08:00, 17:30), "
+                                   "Karşıyaka (08:00, 17:30), Buca Belediye Sarayı (17:30), hafta içi.")
+                else:
+                    st.markdown(f"**İyileşme:** %{r['improvement_pct']:.1f} "
+                                f"(MDP {r['expected_min']:.1f} dk, Dijkstra {r['baseline_expected_min']:.1f} dk)")
                 extra = f"Mesafe {r['distance_km']:.1f} km · " if r["distance_km"] else ""
                 st.caption(f"{extra}Trafiksiz süre {r['free_flow_min']:.1f} dk · "
                            f"belirsizliğin eklediği {r['delay_min']:+.1f} dk")
                 if r["lines"]:
                     st.markdown("**Hatlar:** " + " → ".join(r["lines"]))
+                    if abs(diff) >= 0.05 and r.get("baseline_lines"):
+                        st.markdown("**Dijkstra'nın hatları:** " + " → ".join(r["baseline_lines"]))
                 for step in r["steps"]:
                     st.markdown(f"- {step}")
                 if r.get("traffic_source"):

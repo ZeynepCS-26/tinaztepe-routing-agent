@@ -25,6 +25,7 @@ try:
     from core.graph_adapter import (corridor_subgraph, free_flow_minutes,
                                     load_drive_graph, nearest_node)
     from core.mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
+    from core.transit_shapes import transit_path_coords
     from core.transit_graph import (attach_campus_goal, attach_point,
                                     build_transit_graph, load_patterns)
 except ImportError:  # pragma: no cover
@@ -33,6 +34,7 @@ except ImportError:  # pragma: no cover
     from graph_adapter import (corridor_subgraph, free_flow_minutes,
                                load_drive_graph, nearest_node)
     from mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
+    from transit_shapes import transit_path_coords
     from transit_graph import (attach_campus_goal, attach_point,
                                build_transit_graph, load_patterns)
 
@@ -71,6 +73,7 @@ class RouteResult:
     lines: List[str] = field(default_factory=list)                            # binilen hatlar
     steps: List[str] = field(default_factory=list)                            # adım adım özet
     traffic_source: str = ""                                                  # aktif trafik veri kaynağı
+    baseline_lines: List[str] = field(default_factory=list)                   # Dijkstra'nın bindiği hatlar
 
     @property
     def delay_min(self) -> float:
@@ -125,6 +128,20 @@ def _evaluate_dijkstra_path(agent: RoutingMDPAgent, g: nx.MultiDiGraph,
         total += exp_c
         t += exp_c
     return total
+
+
+def _path_lines(g: nx.MultiDiGraph, nodes: list) -> List[str]:
+    """Düğüm dizisindeki araç içi kesimlerin hat adları (sırasıyla, her biniş bir kez)."""
+    out: List[str] = []
+    prev = None
+    for n in nodes:
+        if isinstance(n, tuple) and n and n[0] == "B":
+            if prev is None or prev[1] != n[1]:
+                out.append(str(g.nodes[n].get("line", "")))
+            prev = n
+        else:
+            prev = None
+    return out
 
 
 def _summarize_transit_steps(g: nx.MultiDiGraph, nodes: list, actions: list,
@@ -285,8 +302,10 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     actions = agent.extract_policy(start, max_steps=3000)
 
     nodes = [origin] + [a.target for a in actions]
-    coords = [(sub.nodes[n]["lat"], sub.nodes[n]["lon"]) for n in nodes]
-    base_coords = [(g.nodes[n]["lat"], g.nodes[n]["lon"]) for n in dijk_nodes]
+    # Çizim: araç içi kesimler GTFS güzergâhı (shapes.txt) üzerinden; süreler bundan etkilenmez
+    pats = _cache[key]["patterns"]
+    coords = transit_path_coords(sub, nodes, pats, GTFS_ROOT)
+    base_coords = transit_path_coords(g, dijk_nodes, pats, GTFS_ROOT)
     steps, lines = _summarize_transit_steps(sub, nodes, actions, arrival)
     exp_min = agent.compute_value(start)[0]
     base_exp = _evaluate_dijkstra_path(agent, g, dijk_nodes, hour * 60, "transit")
@@ -296,6 +315,7 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
         expected_min=exp_min, free_flow_min=base, baseline_expected_min=base_exp,
         distance_km=0.0, coords=coords, baseline_coords=base_coords,
         lines=lines, steps=steps, traffic_source=src_label,
+        baseline_lines=_path_lines(g, dijk_nodes),
     )
 
 
