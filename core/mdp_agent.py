@@ -120,6 +120,15 @@ class RoutingMDPAgent:
         # İsteğe bağlı: düğüm -> hedefe serbest akış süresi (uyumluluk için korunur)
         self.node_order: Optional[Dict[Hashable, float]] = None
         self._solved_max_bucket: Optional[int] = None
+        self._daily_mean_traffic_cache: Optional[float] = None
+
+    def _daily_mean_traffic(self) -> float:
+        """24 saatlik ortalama baz trafik katsayısı (ESHOT araç içi ölçekleme için)."""
+        if self._daily_mean_traffic_cache is None:
+            vals = [float(self.traffic_fn(h * 60.0, {})) for h in range(24)]
+            mean_m = sum(vals) / len(vals)
+            self._daily_mean_traffic_cache = mean_m if mean_m > 0 else 1.0
+        return self._daily_mean_traffic_cache
 
     # ------------------------------------------------------------------ MDP
     def is_end(self, state: TinaztepeMDPState) -> bool:
@@ -169,8 +178,11 @@ class RoutingMDPAgent:
 
         - DRIVE: trafik katsayısı m için hafif (0.85m) / ağır (1.4m) sıkışıklık;
           ağır sıkışıklık olasılığı p = (m-1)/1.5 (0.05-0.8 aralığında).
-        - BOARD/TRANSFER: sefer zamanında (p=1-r) veya rötarlı (p=r), rötarda
-          bekleme süresi transit_delay_factor kat artar.
+        - BOARD (ESHOT araç içi): GTFS tarifesi ortalama trafiği kısmen içerdiğinden
+          m_rel = m(t) / günlük_ortalama_m ile ölçeklenir; sakin saatte 1.0 altına
+          inebilir (MIN_TRAFFIC_MULT kırpması uygulanmaz).
+        - BOARD/TRANSFER (biniş/aktarma ve raylı araç içi): sefer zamanında (p=1-r)
+          veya rötarlı (p=r), rötarda bekleme süresi transit_delay_factor kat artar.
         - WALK: deterministik.
         """
         edge = self._edge_data(state.node, action)
@@ -188,6 +200,25 @@ class RoutingMDPAgent:
             outcomes = [
                 (1 - p_heavy, calculate_edge_cost(edge, traffic_multiplier=light)),
                 (p_heavy, calculate_edge_cost(edge, traffic_multiplier=heavy)),
+            ]
+        elif (
+            action.action_type == ActionType.BOARD
+            and str(edge.get("line", "")).startswith("ESHOT")
+            and float(edge.get("in_vehicle_min", 0.0)) > 0.0
+        ):
+            m = self.traffic_fn(t, edge)
+            m_rel = m / self._daily_mean_traffic()
+            light = max(0.5, m_rel * 0.85)
+            heavy = min(MAX_TRAFFIC_MULT, m_rel * 1.4)
+            if self.heavy_prob_fn is not None:
+                p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m)))
+            else:
+                p_heavy = min(0.8, max(0.05, (m - 1.0) / 1.5))
+            ride = float(edge["in_vehicle_min"])
+            extra = float(edge.get("walk_min", 0.0)) + float(edge.get("wait_min", 0.0))
+            outcomes = [
+                (1 - p_heavy, extra + ride * light),
+                (p_heavy, extra + ride * heavy),
             ]
         elif action.action_type in (ActionType.BOARD, ActionType.TRANSFER):
             r = self.delay_fn(t, edge)

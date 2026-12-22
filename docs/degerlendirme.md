@@ -7,10 +7,16 @@ CSV dosyalarındadır.
 
 ## 1. Yöntem
 
-**Model.** Yol ağı, kampüs kapıları, koridor alt grafı ve gecikme matrisi `core/planner.py` ile aynı
-şekilde kurulur. Belirsizlik, `RoutingMDPAgent.get_transition_states_and_probs()` içindeki iki sonuçlu
-geçişlerdir: araba için hafif/ağır trafik, toplu taşıma için zamanında/rötarlı sefer. `core/` altındaki
-hiçbir dosya değiştirilmedi.
+**Model.** Yol ağı, kampüs kapıları (`attach_campus_goal`), koridor alt grafı ve gecikme matrisi
+`core/planner.py` ile birebir aynı şekilde kurulur. Belirsizlik,
+`RoutingMDPAgent.get_transition_states_and_probs()` içindeki iki sonuçlu geçişlerdir:
+
+- **Araba (`DRIVE`):** trafik çarpanı `m(t)` için hafif (`0,85m`) / ağır (`1,4m`) sıkışıklık.
+- **Toplu taşıma — biniş/aktarma ve raylı araç içi:** sefer zamanında (`1 - r`) veya rötarlı (`r`),
+  rötarda bekleme süresi `2,5` kat artar.
+- **Toplu taşıma — ESHOT araç içi:** GTFS tarifesi ortalama trafiği kısmen içerdiğinden araç içi
+  süre günlük ortalamaya göre ölçekli çarpanla (`m_rel = m(t) / günlük_ortalama_m`) hafif/ağır
+  trafik dallarına ayrılır; raylı sistemler (İZBAN, Metro, Tramvay) karayolu trafiğinden etkilenmez.
 
 **Karşılaştırılan yöntemler.**
 
@@ -34,14 +40,17 @@ kullanıldı. Raporlanan değerler:
 - **İyileşme:** (Dijkstra − MDP) / Dijkstra
 
 **Kapsam.** Hafta içi, açık hava, kalkış 08:00 ve 17:30. Başlangıç noktaları ESHOT durak
-konumlarından alınan 14 noktadır (Şirinyer, Buca Belediye, Buca Kooperatif, Adatepe, Evka-1, Kozağaç,
-Göksu, Kemer, Üçyol, Konak, Halkapınar, Bornova, Karşıyaka, Gaziemir).
+konumlarından alınan 14 noktadır (Şirinyer Aktarma, Buca Belediye, Buca Kooperatif, Adatepe, Evka-1,
+Kozağaç, Göksu, Kemer Aktarma, Üçyol Metro, Konak, Halkapınar, Bornova, Karşıyaka, Gaziemir). Tam
+İzmir yol ağı (`deploy_data/izmir_full_drive.compact.json.gz`) kullanıldığı için hem toplu taşımada
+hem arabada 14 noktanın tamamı (28 yolculuk) ölçülmüştür.
 
 ### Gün içi trafik korelasyonu (eklenen varsayım)
 
 Ekibin modelinde her yol parçasının hafif/ağır olması **birbirinden bağımsızdır**. Bir araba yolculuğu
 yüzlerce yol parçasından oluştuğu için iyi ve kötü şanslar birbirini götürür ve toplam süre neredeyse
-hiç değişmez (araba için P90 ortalamanın yalnızca %2 üstünde). Bu modelde %5 payla kimse geç kalmaz.
+hiç değişmez (araba için P90 ortalamanın yalnızca ~%5 üstünde). Bu modelde %10 payla neredeyse kimse
+geç kalmaz.
 
 Gerçekte ise kötü bir trafik gününde yolların çoğu birlikte yavaşlar. Bunu yansıtmak için
 benchmark'a `--corr` seçeneği eklendi (Gauss kopulası). Her yol parçasının hafif/ağır olasılığı ekibin
@@ -56,73 +65,82 @@ modelindeki gibi kalır; yalnızca aynı gündeki parçalar birlikte iyi ya da k
 
 | Bütçe | Geç kalma MDP | Geç kalma Dijkstra | İyileşme | Ort. gecikme MDP | Ort. gecikme Dijkstra | İyileşme |
 |---|---|---|---|---|---|---|
-| Pay yok | %40,6 | %42,5 | %4,5 | 2,65 dk | 3,33 dk | %20,4 |
-| %5 pay | %34,7 | %38,2 | %9,0 | 1,48 dk | 2,03 dk | %26,8 |
-| **%10 pay** | **%18,6** | **%23,4** | **%20,6** | **0,61 dk** | **1,02 dk** | **%39,9** |
+| Pay yok | %42,2 | %47,1 | %10,4 | 3,68 dk | 4,79 dk | %23,3 |
+| %5 pay | %33,0 | %38,0 | %13,0 | 2,43 dk | 3,31 dk | %26,6 |
+| **%10 pay** | **%23,0** | **%28,2** | **%18,6** | **1,57 dk** | **2,22 dk** | **%29,2** |
 
-Ortalama süre MDP 59,1 dk, Dijkstra 59,8 dk. P90: MDP 66,6 dk, Dijkstra 69,2 dk.
+Ortalama süre MDP 68,0 dk, Dijkstra 69,6 dk. P90: MDP 82,8 dk, Dijkstra 86,0 dk.
 
 | Saat | Geç kalma (%10 pay) MDP / Dijkstra | Ort. gecikme MDP / Dijkstra |
 |---|---|---|
-| 08:00 | %15,2 / %22,1 | 0,45 / 0,88 dk |
-| 17:30 | %22,0 / %24,8 | 0,77 / 1,16 dk |
+| 08:00 | %22,6 / %27,7 | 1,51 / 2,18 dk |
+| 17:30 | %23,3 / %28,7 | 1,63 / 2,25 dk |
 
-28 yolculuğun 23'ünde iki yöntem aynı rotayı seçiyor; iyileşmenin tamamı kalan 5 yolculuktan geliyor:
+28 yolculuğun 18'inde iki yöntem aynı rotayı seçiyor; fark kalan 10 yolculuktan geliyor:
 
-| Yolculuk | Ortalama MDP / Dijkstra | P90 MDP / Dijkstra | Geç kalma (%10 pay) MDP / Dijkstra |
-|---|---|---|---|
-| Kozağaç 08:00 | 36,7 / 37,4 dk | 40,3 / 46,4 dk | %0 / %40 |
-| Şirinyer 08:00 | 45,5 / 46,2 dk | 50,2 / 55,3 dk | %0 / %39,7 |
-| Kemer 17:30 | 74,1 / 79,3 dk | 82,4 / 104,8 dk | %0 / %25 |
-| Karşıyaka 08:00 | 102,4 / 108,4 dk | 119,2 / 132,2 dk | %0 / %16,3 |
-| Karşıyaka 17:30 | 108,5 / 115,0 dk | 118,7 / 144,7 dk | %0 / %14,3 |
+| Yolculuk | Ortalama MDP / Dijkstra | P90 MDP / Dijkstra | Kapı (MDP / Dijk) | Geç kalma (%10 pay) MDP / Dijkstra |
+|---|---|---|---|---|
+| Şirinyer Aktarma 08:00 | 55,1 / 56,2 dk | 67,4 / 71,4 dk | hukuk / hukuk | %23,3 / %28,3 |
+| Evka-1 08:00 | 76,9 / 77,5 dk | 92,2 / 96,2 dk | hukuk / hukuk | %20,7 / %27,0 |
+| Göksu 08:00 | 61,4 / 65,2 dk | 69,9 / 82,6 dk | hukuk / hukuk | %5,3 / %34,7 |
+| Konak 08:00 | 76,2 / 75,9 dk | 89,0 / 88,6 dk | hukuk / hukuk | %22,0 / %21,3 |
+| Karşıyaka 08:00 | 104,1 / 109,6 dk | 122,6 / 132,4 dk | hukuk / ust | %11,3 / %25,3 |
+| Gaziemir 08:00 | 97,6 / 105,5 dk | 116,1 / 127,7 dk | hukuk / hukuk | %10,3 / %27,7 |
+| Evka-1 17:30 | 76,9 / 76,9 dk | 92,6 / 93,5 dk | hukuk / hukuk | %31,3 / %28,0 |
+| Göksu 17:30 | 61,2 / 68,5 dk | 70,8 / 87,5 dk | hukuk / hukuk | %1,0 / %42,7 |
+| Karşıyaka 17:30 | 112,0 / 120,0 dk | 131,8 / 143,5 dk | hukuk / ust | %10,0 / %25,0 |
+| Gaziemir 17:30 | 100,9 / 111,2 dk | 115,4 / 132,1 dk | hukuk / hukuk | %4,0 / %26,7 |
 
-Bu yolculuklarda ajan, rötar olasılığı yüksek aktarmalardan kaçınarak kötü günlerdeki süreyi belirgin
-şekilde kısaltıyor.
+Zirve saatlerde ESHOT araç içi süreleri karayolu trafiğinden etkilendiği için MDP ajanı, özellikle
+Gaziemir ve Karşıyaka gibi uzun koridorlarda trafiğe takılan otobüsler yerine İZBAN + kısa otobüs
+bağlantısına veya daha az riskli hatlara (Göksu'da 353 yerine 171) yöneliyor.
 
-**Ödünleşim.** Şirinyer ve Kozağaç 08:00'de, pay yokken ve %5 payla MDP'nin geç kalma **oranı**
-Dijkstra'dan biraz yüksek (Şirinyer %47,3'e karşı %39,7). Ortalama gecikme ise MDP'de çok daha düşük
-(Şirinyer pay yokken 1,9'a karşı 3,6 dk). Ajan beklenen süreyi en aza indirdiği için sık ama küçük
-gecikmeyi seyrek ama büyük gecikmeye tercih edebiliyor. Geç kalma oranı doğrudan hedeflenmek
-istenirse ödül fonksiyonuna geç kalma cezası eklenmelidir.
+**Ödünleşim ve ayrıklaştırma etkisi.** Konak 08:00'de (76,2'ye karşı 75,9 dk; geç kalma %22,0'a karşı
+%21,3) ve Evka-1 17:30'da (geç kalma %31,3'e karşı %28,0) MDP hafifçe geride kalmaktadır. Bunun iki
+nedeni vardır: (1) Value Iteration'daki 5 dakikalık zaman kovası (`TIME_BUCKET_MIN = 5`) kısa durak
+aralıklarında saat sınırı geçişini geciktirebilmekte; (2) ajan geç kalma oranını değil beklenen süreyi
+minimize etmektedir.
 
-### 2.2 Araba (korelasyon 0,6; 20 yolculuk × 300 gün)
+### 2.2 Araba (korelasyon 0,6; tam İzmir, 28 yolculuk × 300 gün)
 
 | Bütçe | Geç kalma MDP | Geç kalma Dijkstra | İyileşme | Ort. gecikme MDP | Ort. gecikme Dijkstra | İyileşme |
 |---|---|---|---|---|---|---|
-| Pay yok | %47,9 | %55,4 | %13,6 | 0,39 dk | 0,55 dk | %30,5 |
-| **%5 pay** | **%14,0** | **%23,2** | **%39,8** | **0,06 dk** | **0,11 dk** | **%45,2** |
-| %10 pay | %1,1 | %1,7 | %36,0 | 0,00 dk | 0,00 dk | %28,5 |
+| Pay yok | %35,3 | %46,1 | %23,4 | 0,56 dk | 0,92 dk | %39,4 |
+| %5 pay | %22,1 | %30,7 | %28,2 | 0,28 dk | 0,50 dk | %45,0 |
+| **%10 pay** | **%11,7** | **%18,9** | **%37,9** | **0,11 dk** | **0,23 dk** | **%51,1** |
 
-Ortalama süre MDP 21,9 dk, Dijkstra 22,2 dk. P90: MDP 23,4 dk, Dijkstra 23,8 dk.
+Ortalama süre MDP 21,1 dk, Dijkstra 21,9 dk. P90: MDP 24,1 dk, Dijkstra 25,2 dk.
 
-**Yorum.** Yüzdeler yüksek görünse de mutlak fark küçük: MDP ortalamada yalnızca 0,3 dk kazandırıyor
-ve gecikmeler saniyeler düzeyinde. Bütçe dar olduğu için küçük bir ortalama farkı büyük bir yüzdeye
-dönüşüyor. 20 yolculuğun 8'inde iki yöntem aynı rotayı seçiyor. Araba sonucu tek başına başarı kanıtı
-olarak sunulmamalıdır.
+**Yorum.** Tam İzmir yol ağıyla Kemer, Üçyol, Konak ve Göksu gibi noktalarda MDP'nin çevreyolu +
+Üst Giriş'i seçmesi (Dijkstra'nın trafiksiz sürede Hukuk kapısına gitmesine karşı) 2–3 dakikalık gerçek
+farklar yaratıyor (ör. Konak 08:00: 34,8'e karşı 37,7 dk; Üçyol 17:30: 32,6'ya karşı 35,6 dk). Buna
+karşın 28 yolculuğun genel ortalamasında fark 0,8 dk düzeyindedir ve 6 yolculukta iki yöntem aynı rotayı
+seçer. Bütçe dar olduğu için küçük ortalama farkları yüksek yüzde iyileşmeler üretmektedir.
 
-### 2.3 Araba, ekibin modeli olduğu gibi (korelasyon 0)
+### 2.3 Araba, ekibin modeli olduğu gibi (korelasyon 0; tam İzmir, 28 yolculuk)
 
-| Bütçe | Geç kalma MDP | Geç kalma Dijkstra | Ort. gecikme MDP | Ort. gecikme Dijkstra |
-|---|---|---|---|---|
-| Pay yok | %31,5 | %52,1 | 0,09 dk | 0,16 dk |
-| %5 pay | %0,1 | %0,2 | 0,00 dk | 0,00 dk |
-| %10 pay | %0,0 | %0,0 | 0,00 dk | 0,00 dk |
+| Bütçe | Geç kalma MDP | Geç kalma Dijkstra | İyileşme | Ort. gecikme MDP | Ort. gecikme Dijkstra | İyileşme |
+|---|---|---|---|---|---|---|
+| Pay yok | %26,2 | %48,8 | %46,4 | 0,14 dk | 0,28 dk | %50,4 |
+| %5 pay | %4,5 | %7,2 | %37,1 | 0,02 dk | 0,04 dk | %39,1 |
+| %10 pay | %0,8 | %1,1 | %27,2 | 0,00 dk | 0,00 dk | %37,5 |
 
-P90 ortalamanın yalnızca 0,5 dk üstünde. Bağımsız yol parçası varsayımı altında belirsizlik pratikte
-ortadan kalkıyor; bu nedenle ana sonuçlarda korelasyonlu senaryolar kullanıldı.
+Ortalama süre MDP 21,0 dk, Dijkstra 21,8 dk. P90: MDP 22,1 dk, Dijkstra 22,8 dk (ortalamanın yalnızca
+~1 dk üstünde). Bağımsız yol parçası varsayımı altında belirsizlik pratikte ortadan kalktığı için ana
+sonuçlarda korelasyonlu senaryolar kullanılmıştır.
 
 ## 3. Sınırlar
 
-1. **Araba yalnızca Buca yol ağıyla test edildi.** Tam İzmir yol ağı (`izmir_full_drive.graphml`)
-   Overpass sunucusu otomatik indirmeyi reddettiği için elde edilemedi. Kemer, Bornova, Karşıyaka ve
-   Gaziemir'den başlayan araba yolculukları atlandı. Toplu taşımada 14 noktanın tamamı kullanıldı.
-2. **Korelasyon değeri (0,6) varsayımdır.** Sonuçlar bu değere duyarlıdır (bkz. 2.2 ve 2.3).
-   İBB İZUM verisinden aynı gün içindeki yol hızlarının korelasyonu tahmin edilebilir.
+1. **Korelasyon değeri (0,6) varsayımdır.** Sonuçlar bu değere duyarlıdır (bkz. 2.2 ve 2.3).
+   İZBB İZUM verisinden aynı gün içindeki yol hızlarının korelasyonu tahmin edilebilir.
+2. **Zaman kovası ayrıklaştırması (5 dk).** Uzun yolculuklar saat sınırını (ör. 08:00 → 09:00)
+   geçerken, 2,5 dakikadan kısa kenarlar Value Iteration'da zaman kovasını ilerletmez; bu nedenle
+   MDP'nin `compute_value(start)` tahmini ile sürekli zamanlı değerlendirme arasında nadiren
+   0,1–1,0 dk'lık fark oluşabilir.
 3. **Bütçe, Dijkstra'nın beklenen süresine göre tanımlandı.** Referans Dijkstra'nın kendi ortalaması
    olduğu için bu seçim MDP'ye avantaj sağlamaz; ancak gerçek bir öğrencinin ayırdığı süre farklı olabilir.
 4. **Monte Carlo hatası.** 300 gün ile tek bir yolculuğun geç kalma oranının standart hatası en fazla
-   yaklaşık 3 puandır; özet değerler 20–28 yolculuğun ortalaması olduğu için daha kararlıdır.
+   yaklaşık 3 puandır; özet değerler 28 yolculuğun ortalaması olduğu için daha kararlıdır.
 5. Hafta sonu, yağmur ve fırtına koşulları bu turda ölçülmedi (`--day`, `--weather` ile ölçülebilir).
 
 ## 4. Öneriler (K2 için)
@@ -142,6 +160,4 @@ python scripts/benchmark_lateness.py --samples 300 --corr 0   --csv docs/degerle
 python scripts/benchmark_lateness.py --mode transit --samples 300 --corr 0.6 --csv docs/degerlendirme/toplu_tasima_korelasyon06.csv
 ```
 
-Varsayılan tohum (`--seed 7`) ile sonuçlar aynı veriyle birebir tekrarlanır. Tam İzmir yol ağıyla
-çalıştırıldığında araba sonuçları bu belgedekilerden farklı çıkacaktır (atlanan 4 başlangıç noktası
-eklenir); belge o sonuçlarla güncellenmelidir.
+Varsayılan tohum (`--seed 7`) ile sonuçlar aynı veriyle birebir tekrarlanır.

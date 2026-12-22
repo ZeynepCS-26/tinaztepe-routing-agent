@@ -47,7 +47,8 @@ from core.graph_adapter import corridor_subgraph, load_drive_graph, nearest_node
 from core.mdp_agent import (TIME_BUCKET_MIN, RoutingMDPAgent, TinaztepeAction,  # noqa: E402
                             TinaztepeMDPState)
 from core.planner import GTFS_ROOT, ROAD_PATH, _delay_fns  # noqa: E402
-from core.transit_graph import attach_point, build_transit_graph, load_patterns  # noqa: E402
+from core.transit_graph import (attach_campus_goal, attach_point,  # noqa: E402
+                                build_transit_graph, load_patterns)
 
 # Başlangıç noktaları (ESHOT GTFS durak konumları)
 ORIGINS: List[Tuple[str, float, float]] = [
@@ -186,7 +187,7 @@ def build_car(lat, lon, hour, day_type, weather, gate_key) -> Optional[Problem]:
         base, free_path = nx.single_source_dijkstra(g, origin, goal, weight="free_min")
     except nx.NetworkXNoPath:
         return None
-    sub = corridor_subgraph(g, origin, goal, slack=1.20 if base < 14 else 1.12, extra_min=1.5)
+    sub = corridor_subgraph(g, origin, goal, slack=1.22 if base < 14 else 1.15, extra_min=2.0)
     t_fn, d_fn, h_fn, _ = _delay_fns(day_type, hour, weather)
     agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
     agent._bench_mode = "car"
@@ -208,8 +209,10 @@ def build_transit(lat, lon, hour, day_type, weather, gate_key) -> Optional[Probl
     gate = ACTIVE_GATES[gate_key]
     g = build_transit_graph(_patterns[gtfs_day], int(hour))
     origin = attach_point(g, lat, lon, goal=False)
-    goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
-                        radius_m=gate.attach_radius_m, strict=True, name=gate.label)
+    goal = attach_campus_goal(g, gate.campus_stops, name=gate.arrival_label or gate.label)
+    if goal is None:
+        goal = attach_point(g, gate.lat, gate.lon, goal=True, k=12,
+                            radius_m=gate.attach_radius_m, strict=True, name=gate.label)
     try:
         base, free_path = nx.single_source_dijkstra(g, origin, goal, weight="free_min")
     except nx.NetworkXNoPath:

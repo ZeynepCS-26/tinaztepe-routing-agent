@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.cost_functions import calculate_car_cost, calculate_edge_cost, calculate_transit_cost
 from core.delay_model import DelayMatrix
 from core.graph_adapter import corridor_subgraph, nearest_node
-from core.mdp_agent import RoutingMDPAgent, TinaztepeMDPState
+from core.mdp_agent import ActionType, RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
 
 
 def mock_graph() -> nx.MultiDiGraph:
@@ -172,6 +172,81 @@ class AdapterTests(unittest.TestCase):
             g2 = load_drive_graph(p)
             self.assertEqual(set(g2.nodes), set(g.nodes))
             self.assertGreaterEqual(g2.number_of_edges(), 2)
+
+    def test_eshot_in_vehicle_traffic_scaled(self):
+        """ESHOT araç içi süresi m(t)/ortalama_m ile ölçeklenir; raylı hatlar etkilenmez."""
+        g = nx.MultiDiGraph()
+        g.add_edge("B1", "B2", mode="transit", line="ESHOT 304",
+                   walk_min=0.0, wait_min=0.0, in_vehicle_min=10.0, delay_risk=0.0)
+        g.add_edge("M1", "M2", mode="transit", line="Metro M1",
+                   walk_min=0.0, wait_min=0.0, in_vehicle_min=10.0, delay_risk=0.0)
+        g.add_edge("S1", "B1", mode="transit", line="ESHOT 304",
+                   walk_min=0.0, wait_min=6.0, in_vehicle_min=0.0, delay_risk=0.2)
+
+        def hourly_traffic(t_min: float, _edge: dict) -> float:
+            h = int(t_min // 60) % 24
+            if h in (7, 8, 9, 17, 18, 19):
+                return 1.8
+            if 10 <= h <= 16:
+                return 1.3
+            return 1.0  # 24h ortalama = (6*1.8 + 7*1.3 + 11*1.0)/24 = 1.2875
+
+        agent = RoutingMDPAgent(
+            g, goal_node="B2",
+            traffic_fn=hourly_traffic,
+            delay_fn=lambda _t, _e: 0.2,
+            heavy_prob_fn=lambda _t, _e, m: min(0.88, max(0.05, (m - 1.0) / 1.5)),
+        )
+        act_eshot = TinaztepeAction(ActionType.BOARD, "B2", 0)
+        act_metro = TinaztepeAction(ActionType.BOARD, "M2", 0)
+        act_board = TinaztepeAction(ActionType.BOARD, "B1", 0)
+
+        def exp_cost(node, t_min, act):
+            outs = agent.get_transition_states_and_probs(
+                TinaztepeMDPState(node, t_min, "transit"), act
+            )
+            self.assertAlmostEqual(sum(p for _, p, _ in outs), 1.0, places=6)
+            return sum(p * c for _, p, c in outs)
+
+        peak = exp_cost("B1", 8 * 60.0, act_eshot)
+        mid = exp_cost("B1", 13 * 60.0, act_eshot)
+        night = exp_cost("B1", 3 * 60.0, act_eshot)
+
+        self.assertGreater(peak, 11.5)                  # zirve saatte GTFS'ten belirgin yavaş
+        self.assertAlmostEqual(mid, 10.0, delta=0.8)    # ortalama saatte GTFS'e yakın (~10 dk)
+        self.assertLess(night, 9.0)                     # gece MIN_TRAFFIC_MULT kırpmasıyla 1.0'a sabitlenmez
+
+        # Raylı sistem (Metro) araç içi süresi karayolu trafiğinden etkilenmez
+        self.assertAlmostEqual(exp_cost("M1", 8 * 60.0, act_metro), 10.0, places=5)
+        self.assertAlmostEqual(exp_cost("M1", 3 * 60.0, act_metro), 10.0, places=5)
+
+        # Biniş kenarı (in_vehicle_min=0, wait_min=6) rötar dalını kullanır: 0.8*6 + 0.2*(6*2.5) = 7.8
+        self.assertAlmostEqual(exp_cost("S1", 8 * 60.0, act_board), 7.8, places=5)
+
+    def test_independent_dijkstra_gate_selection(self):
+        """MDP ve klasik Dijkstra kendi kapılarını bağımsız seçebilmeli."""
+        from core.planner import RouteResult, _merge_independent_dijkstra
+        r_hukuk = RouteResult(
+            mode="car", hour=8, day_type="weekday", weather="clear",
+            entry_gate="Hukuk Kapısı", gate_key="hukuk",
+            expected_min=28.0, free_flow_min=15.0, baseline_expected_min=31.0,
+            coords=[(38.3, 27.1)], baseline_coords=[(38.31, 27.11)],
+            steps=["Klasik Dijkstra rotası bu saatte: 31.0 dk | MDP önerisi: 28.0 dk"],
+        )
+        r_ust = RouteResult(
+            mode="car", hour=8, day_type="weekday", weather="clear",
+            entry_gate="Üst Giriş", gate_key="ust",
+            expected_min=24.0, free_flow_min=17.0, baseline_expected_min=26.0,
+            coords=[(38.4, 27.2)], baseline_coords=[(38.41, 27.21)],
+            steps=["Klasik Dijkstra rotası bu saatte: 26.0 dk | MDP önerisi: 24.0 dk"],
+        )
+        merged = _merge_independent_dijkstra([r_hukuk, r_ust])
+        self.assertEqual(merged.gate_key, "ust")
+        self.assertAlmostEqual(merged.expected_min, 24.0)
+        self.assertAlmostEqual(merged.free_flow_min, 15.0)
+        self.assertAlmostEqual(merged.baseline_expected_min, 31.0)
+        self.assertEqual(merged.baseline_coords, [(38.31, 27.11)])
+        self.assertIn("Hukuk Kapısı", merged.steps[-1])
 
 
 class GtfsGateTests(unittest.TestCase):

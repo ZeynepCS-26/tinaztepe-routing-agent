@@ -303,11 +303,29 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     )
 
 
+def _merge_independent_dijkstra(results: List[RouteResult]) -> RouteResult:
+    """MDP en düşük beklenen süreli kapıyı, klasik Dijkstra ise kendi trafiksiz
+    (free_flow_min) en kısa kapısını bağımsız seçer."""
+    best_mdp = min(results, key=lambda r: r.expected_min)
+    best_dijk = min(results, key=lambda r: r.free_flow_min)
+    if best_dijk.gate_key != best_mdp.gate_key:
+        best_mdp.free_flow_min = best_dijk.free_flow_min
+        best_mdp.baseline_expected_min = best_dijk.baseline_expected_min
+        best_mdp.baseline_coords = best_dijk.baseline_coords
+        if best_mdp.mode == "car" and best_mdp.steps:
+            best_mdp.steps[-1] = (
+                f"Klasik Dijkstra rotası ({best_dijk.entry_gate}): "
+                f"{best_dijk.baseline_expected_min:.1f} dk | "
+                f"MDP önerisi ({best_mdp.entry_gate}): {best_mdp.expected_min:.1f} dk"
+            )
+    return best_mdp
+
+
 def plan_car(lat: float, lon: float, hour: float, day_type: str = "weekday",
              weather: str = "clear", gate: str = "auto") -> RouteResult:
     """Araba ile açık kampüs girişlerinden en hızlısına (veya seçilen kapıya) rota."""
     results = [_plan_car_gate(lat, lon, hour, day_type, weather, k) for k in resolve_gates(gate)]
-    return min(results, key=lambda r: r.expected_min)
+    return _merge_independent_dijkstra(results)
 
 
 def plan_transit(lat: float, lon: float, hour: float, day_type: str = "weekday",
@@ -324,7 +342,7 @@ def plan_transit(lat: float, lon: float, hour: float, day_type: str = "weekday",
             last_err = e
     if not results:
         raise last_err or ValueError("Toplu taşıma bağlantısı bulunamadı.")
-    return min(results, key=lambda r: r.expected_min)
+    return _merge_independent_dijkstra(results)
 
 
 def plan_route(lat: float, lon: float, hour: float, day_type: str = "weekday",
