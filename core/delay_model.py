@@ -39,6 +39,13 @@ WEATHER_FACTORS: Dict[str, Tuple[float, float]] = {
 }
 
 # Varsayımsal yol sınıfı duyarlılığı (otoyol vs ışıklı şehir içi arterler)
+
+def weather_traffic_factor(weather: str) -> float:
+    """Havanın araç sürelerine çarpanı. Trafik katsayısının 2,5 sınırından SONRA uygulanır;
+    böylece zirve saatlerde de yağmur/fırtına süreyi uzatır (önceden sınırda kırpılıyordu)."""
+    return WEATHER_FACTORS.get(weather, (1.0, 1.0))[0]
+
+
 ROAD_CLASS_SCALE: Dict[str, float] = {
     "trunk": 1.20,
     "trunk_link": 1.18,
@@ -182,13 +189,15 @@ class DelayMatrix:
         return (base_t / (mean_base if mean_base > 0 else 1.0)) * w_traffic
 
     def traffic_multiplier(self, time_min: float, edge: dict) -> float:
-        """Trafik hız çarpanı (1.0 - 2.5): hız/sayım verisinden gelir (kaza sayısı kullanılmaz)."""
-        w_traffic, _ = WEATHER_FACTORS.get(self.weather, (1.0, 1.0))
+        """Trafik hız çarpanı (1.0 - 2.5): hız/sayım verisinden gelir (kaza sayısı kullanılmaz).
+
+        Hava burada değil, ajanda `weather_traffic_factor` ile (sınırdan sonra) uygulanır.
+        """
 
         if self.live_overlay is not None:
             hit = self.live_overlay.lookup(edge.get("mid_lat"), edge.get("mid_lon"))
             if hit is not None:
-                return clamp_traffic_multiplier(hit[0] * w_traffic)
+                return clamp_traffic_multiplier(hit[0])
 
         base = self.traffic[self._key(time_min)]
         hw = str(edge.get("highway", ""))
@@ -197,7 +206,7 @@ class DelayMatrix:
         lane_factor = 0.88 if lanes >= 3 else (0.95 if lanes == 2 else 1.0)
         zone_scale = _hotspot_scale(edge) if (base > 1.15 and hw != "motorway") else 1.0
         extra = (base - 1.0) * road_scale * lane_factor * zone_scale * edge.get("traffic_scale", 1.0)
-        return clamp_traffic_multiplier((1.0 + extra) * w_traffic)
+        return clamp_traffic_multiplier(1.0 + extra)
 
     def heavy_traffic_probability(self, time_min: float, edge: dict, mult: float) -> float:
         """Olay/kaza kaynaklı ağır sıkışıklık olasılığı p_heavy (0.05 - 0.88)."""

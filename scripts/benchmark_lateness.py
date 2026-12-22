@@ -43,6 +43,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from core.campus import ACTIVE_GATES, dist_m  # noqa: E402
+from core.delay_model import weather_traffic_factor  # noqa: E402
 from core.graph_adapter import corridor_subgraph, load_drive_graph, nearest_node  # noqa: E402
 from core.mdp_agent import (TIME_BUCKET_MIN, RoutingMDPAgent, TinaztepeAction,  # noqa: E402
                             TinaztepeMDPState)
@@ -221,13 +222,15 @@ def build_car(lat, lon, hour, day_type, weather, gate_key) -> Optional[Problem]:
         return None
     sub = corridor_subgraph(g, origin, goal, slack=1.22 if base < 14 else 1.15, extra_min=2.0)
     t_fn, d_fn, h_fn, _ = _delay_fns(day_type, hour, weather)
-    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     agent._bench_mode = "car"
     start = TinaztepeMDPState(origin, hour * 60, "car")
     agent.value_iteration(start, horizon_min=max(45.0, base * 3.0))
     exp = agent.compute_value(start)[0]
     # Dijkstra rotası koridorun tamamen içinde olmayabilir: sabit rota tam graf üzerinde sürülür
-    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     full_agent._bench_mode = "car"
     exp_static, exp_path = _expected_cost_dijkstra(full_agent, g, origin, goal, hour * 60, "car")
     p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base, exp_path, exp_static)
@@ -252,12 +255,14 @@ def build_transit(lat, lon, hour, day_type, weather, gate_key) -> Optional[Probl
         return None
     sub = corridor_subgraph(g, origin, goal, slack=1.15, extra_min=3.0)
     t_fn, d_fn, h_fn, _ = _delay_fns(day_type, hour, weather)
-    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     agent._bench_mode = "transit"
     start = TinaztepeMDPState(origin, hour * 60, "transit")
     agent.value_iteration(start, horizon_min=max(60.0, base * 2.0 + 30.0))
     exp = agent.compute_value(start)[0]
-    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     full_agent._bench_mode = "transit"
     exp_static, exp_path = _expected_cost_dijkstra(full_agent, g, origin, goal, hour * 60, "transit")
     p = Problem(gate_key, sub, origin, goal, agent, exp, free_path, base, exp_path, exp_static)

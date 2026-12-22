@@ -108,6 +108,7 @@ class RoutingMDPAgent:
         discount: float = 1.0,
         transit_delay_factor: float = 2.5,
         heavy_prob_fn: Optional[Callable[[float, dict, float], float]] = None,
+        weather_traffic_factor: float = 1.0,
     ) -> None:
         self.graph = graph
         self.goal_node = goal_node
@@ -116,6 +117,8 @@ class RoutingMDPAgent:
         self.discount = discount
         self.transit_delay_factor = transit_delay_factor
         self.heavy_prob_fn = heavy_prob_fn
+        # Yağmur/fırtına araç sürüş süresini bu kat uzatır (trafik katsayısı sınırından sonra)
+        self.weather_traffic_factor = weather_traffic_factor
         self.values: Dict[Tuple, float] = {}
         # İsteğe bağlı: düğüm -> hedefe serbest akış süresi (uyumluluk için korunur)
         self.node_order: Optional[Dict[Hashable, float]] = None
@@ -193,13 +196,20 @@ class RoutingMDPAgent:
             m = self.traffic_fn(t, edge)
             light = max(MIN_TRAFFIC_MULT, m * 0.85)
             heavy = min(MAX_TRAFFIC_MULT, m * 1.4)
+            w = self.weather_traffic_factor
             if self.heavy_prob_fn is not None:
-                p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m)))
+                p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m * w)))
             else:
-                p_heavy = min(0.8, max(0.05, (m - 1.0) / 1.5))
+                p_heavy = min(0.8, max(0.05, (m * w - 1.0) / 1.5))
+            sig = float(edge.get("signal_wait_min", 0.0) or 0.0)
+
+            def _drive(mult: float) -> float:
+                c = calculate_edge_cost(edge, traffic_multiplier=mult)
+                return sig + (c - sig) * w  # hava yalnızca sürüş süresini uzatır, ışık beklemesini değil
+
             outcomes = [
-                (1 - p_heavy, calculate_edge_cost(edge, traffic_multiplier=light)),
-                (p_heavy, calculate_edge_cost(edge, traffic_multiplier=heavy)),
+                (1 - p_heavy, _drive(light)),
+                (p_heavy, _drive(heavy)),
             ]
         elif (
             action.action_type == ActionType.BOARD
@@ -211,15 +221,15 @@ class RoutingMDPAgent:
             if owner is not None and hasattr(owner, "eshot_relative_multiplier"):
                 m_rel = float(owner.eshot_relative_multiplier(t))
             else:
-                m_rel = m / self._daily_mean_traffic()
+                m_rel = m / self._daily_mean_traffic() * self.weather_traffic_factor
             # Gece sakin saatlerde otobüs tarifeden en fazla ~%15 hızlı olabilir (0.85 alt sınır);
             # hava durumu (açık < yağmur < fırtına) üst sınır kırpmasında tekdüze artar.
             light = min(MAX_TRAFFIC_MULT, max(0.85, m_rel * 0.85))
             heavy = min(MAX_TRAFFIC_MULT, max(0.95, m_rel * 1.4))
             if self.heavy_prob_fn is not None:
-                p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m)))
+                p_heavy = min(0.88, max(0.05, self.heavy_prob_fn(t, edge, m * self.weather_traffic_factor)))
             else:
-                p_heavy = min(0.8, max(0.05, (m - 1.0) / 1.5))
+                p_heavy = min(0.8, max(0.05, (m * self.weather_traffic_factor - 1.0) / 1.5))
             ride = float(edge["in_vehicle_min"])
             extra = float(edge.get("walk_min", 0.0)) + float(edge.get("wait_min", 0.0))
             outcomes = [

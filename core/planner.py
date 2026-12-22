@@ -21,7 +21,7 @@ import networkx as nx
 
 try:
     from core.campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, dist_m, resolve_gates
-    from core.delay_model import DelayMatrix
+    from core.delay_model import DelayMatrix, weather_traffic_factor
     from core.graph_adapter import (corridor_subgraph, free_flow_minutes,
                                     load_drive_graph, nearest_node)
     from core.mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
@@ -30,7 +30,7 @@ try:
                                     build_transit_graph, load_patterns)
 except ImportError:  # pragma: no cover
     from campus import ACTIVE_GATES, CAMPUS_CENTER, CAMPUS_STOPS, dist_m, resolve_gates
-    from delay_model import DelayMatrix
+    from delay_model import DelayMatrix, weather_traffic_factor
     from graph_adapter import (corridor_subgraph, free_flow_minutes,
                                load_drive_graph, nearest_node)
     from mdp_agent import RoutingMDPAgent, TinaztepeAction, TinaztepeMDPState
@@ -254,7 +254,8 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
 
     sub = corridor_subgraph(g, origin, goal, slack=1.22 if base < 14 else 1.15, extra_min=2.0)
     t_fn, d_fn, h_fn, src_label = _delay_fns(day_type, hour, weather)
-    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     start = TinaztepeMDPState(origin, hour * 60, "car")
     agent.value_iteration(start, horizon_min=max(45.0, base * 3.0))
     actions = agent.extract_policy(start, max_steps=3000)
@@ -284,7 +285,8 @@ def _plan_car_gate(lat: float, lon: float, hour: float, day_type: str,
 
     mdp_edges = [(u, a.target, a.edge_key) for u, a in zip(nodes, actions)]
     exp_min = _evaluate_edges(agent, sub, mdp_edges, hour * 60, "car")
-    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     base_exp = _evaluate_dijkstra_path(full_agent, g, dijk_nodes, hour * 60, "car")
     steps = [
         f"Trafik veri kaynağı: {src_label}",
@@ -336,7 +338,8 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
 
     sub = corridor_subgraph(g, origin, goal, slack=1.15, extra_min=3.0)
     t_fn, d_fn, h_fn, src_label = _delay_fns(day_type, hour, weather)
-    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    agent = RoutingMDPAgent(sub, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     start = TinaztepeMDPState(origin, hour * 60, "transit")
     agent.value_iteration(start, horizon_min=max(60.0, base * 2.0 + 30.0))
     actions = agent.extract_policy(start, max_steps=3000)
@@ -354,7 +357,8 @@ def _plan_transit_gate(lat: float, lon: float, hour: float, day_type: str,
     steps, lines = _summarize_transit_steps(sub, nodes, actions, arrival)
     mdp_edges = [(u, a.target, a.edge_key) for u, a in zip(nodes, actions)]
     exp_min = _evaluate_edges(agent, sub, mdp_edges, hour * 60, "transit")
-    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn)
+    full_agent = RoutingMDPAgent(g, goal, traffic_fn=t_fn, delay_fn=d_fn, heavy_prob_fn=h_fn,
+                            weather_traffic_factor=weather_traffic_factor(weather))
     base_exp = _evaluate_dijkstra_path(full_agent, g, dijk_nodes, hour * 60, "transit")
     return RouteResult(
         mode="transit", hour=hour, day_type=day_type, weather=weather,
