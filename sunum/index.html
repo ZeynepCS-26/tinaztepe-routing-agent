@@ -376,8 +376,7 @@ function drawRoads(){
 }
 const R = {kemM:M.routes.kemer.mdp, kemD:M.routes.kemer.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
 const rEl = {};
-// Sağdan akan trafik: gidiş rotaları sağ şeritte. Otobüsler son duraktan karşı şeritten geri döner;
-// dönüş yolu soluk ince çizgiyle gösterilir. MDP ve Dijkstra farklı şeritlerde, üst üste binmez.
+// Sağdan akan trafik: rotalar sağ şeritte ve 2. kapının yanındaki son durakta biter. MDP ve Dijkstra farklı şeritlerde, üst üste binmez.
 const LANE = {kemM:10, kozM:10, kemD:26, kozD:26, carM:10, carD:26};
 const RETURN = new Set(['kemM','kozM','kemD','kozD']);  // otobüslü rotalar
 function lanePts(d, off){
@@ -395,7 +394,7 @@ const loopEl = {};
 for (const [k,d0] of Object.entries(R)) {
   const fwd = lanePts(d0, LANE[k]), d = ptsD(fwd);
   if (RETURN.has(k) && M.bus && M.bus[k]) {
-    // otobüs yalnızca binilen kesimde (biniş durağı → Spor Salonu) gider; uçlarda silinip belirir.
+    // otobüs yalnızca binilen kesimde (biniş durağı → 2. kapı yanındaki son durak) gider; uçlarda silinip belirir.
     // Başlangıç noktası (ör. Kozağaç) son durak değildir, oraya geri dönüş çizilmez.
     const lp = document.createElementNS(NS,'path');
     lp.setAttribute('d', ptsD(lanePts(M.bus[k], LANE[k]))); lp.setAttribute('fill','none');
