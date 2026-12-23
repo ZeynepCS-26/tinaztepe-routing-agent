@@ -204,8 +204,7 @@ def _summarize_transit_steps(g: nx.MultiDiGraph, nodes: list, actions: list,
                 steps.append(f"{prefix} {walk_total:.0f} dk yürü → {dest_name}")
             i = j
         elif u[0] == "S" and v[0] == "B":
-            line = str(g.nodes[v]["line"])
-            lines.append(line)
+            raw_line = str(g.nodes[v]["line"])
             board_stop = g.nodes[u]["name"]
             wait = ed["wait_min"]
             ride = 0.0
@@ -218,6 +217,9 @@ def _summarize_transit_steps(g: nx.MultiDiGraph, nodes: list, actions: list,
                 stops_cnt += 1
                 last_stop = g.nodes[actions[j].target]["name"]
                 j += 1
+            # İZBAN GTFS hat adındaki son durak ("Çiğli-Aliağa" vb.) kullanıcıyı yanıltmasın
+            line = f"İZBAN ({board_stop} → {last_stop})" if raw_line.startswith("İZBAN") else raw_line
+            lines.append(line)
             steps.append(f"{line} hattına bin ({board_stop}, ort. bekleme ~{wait:.0f} dk, {stops_cnt} durak / {ride:.0f} dk) → {last_stop}")
             i = j
         elif u[0] == "B" and v[0] == "S":
