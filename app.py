@@ -418,8 +418,9 @@ with st.container():
                     st.markdown("**Fark yok:** iki yöntem de aynı beklenen süreyi buluyor. Bu yolculukta "
                                 "kaçınılacak riskli bir aktarma yok (aynı rota → aynı sonuç).")
                     if m == "transit":
-                        st.caption("Ajanın fark yarattığı yolculuklar: Karşıyaka (08:00, 17:30), Gaziemir (17:30), "
-                                   "Kemer Aktarma Merkezi (17:30), Evka-1 Pazaryeri (17:30), hafta içi.")
+                        st.caption("Ajanın fark yarattığı yolculuklar: Gaziemir (17:30), Karşıyaka (08:00), "
+                                   "Kemer Aktarma Merkezi (08:00), Evka-1 Pazaryeri (17:30), hafta içi. "
+                                   "Yağmurda Karşıyaka (17:30) da eklenir.")
                 else:
                     st.markdown(f"**İyileşme:** %{r['improvement_pct']:+.1f} "
                                 f"(MDP {r['expected_min']:.1f} dk, Dijkstra {r['baseline_expected_min']:.1f} dk)")
