@@ -6,7 +6,7 @@ anlatır. Ölçüm `scripts/benchmark_lateness.py` ile yapıldı; yolculuk bazı
 `docs/degerlendirme/` altındaki CSV dosyalarındadır.
 
 > **Temel bulgu:** Mevcut modelde **MDP** ile **beklenen maliyetli statik Dijkstra** pratikte aynı
-> sonuçları üretmektedir (araba `21,9` vs `21,9 dk`, toplu taşıma `72,7` vs `72,6 dk`). Klasik
+> sonuçları üretmektedir (araba `16,9` vs `16,9 dk`, toplu taşıma `63,2` vs `63,2 dk`). Klasik
 > (trafiksiz) Dijkstra'ya karşı elde edilen iyileşme, MDP'nin yolda uyarlanmasından değil, **trafik ve
 > gecikme bilgisinin modele dahil edilmesinden** kaynaklanmaktadır. Bunun nedeni kenar sonuçlarının
 > birbirinden bağımsız olması (bir segmentteki gecikmenin sonraki segmentler hakkında bilgi taşımaması)
@@ -19,16 +19,20 @@ anlatır. Ölçüm `scripts/benchmark_lateness.py` ile yapıldı; yolculuk bazı
 `core/planner.py` ile birebir aynı şekilde kurulur. Belirsizlik,
 `RoutingMDPAgent.get_transition_states_and_probs()` içindeki iki sonuçlu geçişlerdir:
 
-- **Saatlik trafik profili (tarihsel — canlı trafik değildir):** Hafta içi `06:00–20:00` saatlik
-  baz çarpanları TomTom Traffic Index İzmir 2025 şehir ortalaması araba sürelerinden (~15,5 dk
-  serbest akışa bölünerek elde edilen yaklaşık değerler) alınmıştır; diğer saatler, hafta sonu ve
-  olay/kaza riski (`p_heavy`) İZBB İZUM açık verisinden gelir.
+- **Saatlik koridor trafik verisi (tarihsel — canlı trafik değildir):** TomTom Routing API
+  (`scripts/build_tomtom_corridors.py`, `departAt` + `traffic=true` + `computeTravelTimeFor=all`) ile
+  İzmir'in **20 ana ulaşım koridoru** (Görece–Akçay, Gaziemir–Çevreyolu, Yeşildere, Şirinyer–Doğuş,
+  Altınyol, Ankara Cd., Balçova–Çevreyolu vb.) için hafta içi `06:00–23:00` ve hafta sonu seçili
+  saatlerde gerçek tarihsel çarpanlar (`historicTrafficTravelTimeInSeconds / noTrafficTravelTimeInSeconds`)
+  çekilerek `data/traffic_snapshots/` altına kaydedilmiştir (26 saatlik dosya, ~825 GPS noktası/saat).
+  Koridor dışı ara sokaklarda 20 koridorun saatlik medyanı, olay/kaza riskinde (`p_heavy`) ise İZBB
+  İZUM açık verisi kullanılır.
 - **Araba (`DRIVE`):** trafik çarpanı `m(t)` için hafif (`0,85m`) / ağır (`1,4m`) sıkışıklık.
 - **Toplu taşıma — biniş/aktarma:** sefer zamanında (`1 - r`) veya rötarlı (`r`), rötarda bekleme
   süresi `2,5` kat artar.
 - **Toplu taşıma — ESHOT araç içi:** GTFS tarifesi ortalama trafiği kısmen içerdiğinden araç içi
   süre `(baz_m(t) / açık_hava_günlük_ort) · hava_katsayısı` ile ölçeklenir (gece alt sınırı `0,85`,
-  üst sınır `2,5`; hava etkisi günlük ortalamadan ayrı uygulanır).
+  üst sınır `2,5`).
 - **Raylı sistem araç içi (İZBAN, Metro, Tramvay) ve yürüme:** deterministiktir.
 
 **Karşılaştırılan üç yöntem.**
@@ -39,24 +43,21 @@ anlatır. Ölçüm `scripts/benchmark_lateness.py` ile yapıldı; yolculuk bazı
 | Beklenen maliyetli Dijkstra | Kalkış saatindeki beklenen süreye göre en yakın açık kapı | Kalkış saatindeki beklenen kenar maliyetleriyle statik en kısa yol |
 | MDP ajanı | Beklenen süresi en küçük açık kapı | Her adımda o anki gerçek saate göre Value Iteration politikası |
 
-**Senaryolar.** Her yolculuk 300 rastgele "gün" üzerinde simüle edilir. Üç yöntem aynı günleri görür
-(common random numbers): aynı yol parçası, aynı gün ve aynı saat diliminde üç yöntem için de aynı
-şekilde hafif ya da ağır olur.
+**Senaryolar ve kapsam.** Hafta içi, açık hava, kalkış `08:00` ve `17:30`; ESHOT durak konumlarından
+14 başlangıç noktası × 2 saat = **28 yolculuk** × 300 ortak rastgele gün (common random numbers).
+Bütçe = pay × klasik Dijkstra rotasının o saatteki beklenen süresi (`1,00`, `1,05`, `1,10`). Tüm
+sonuçlar repodaki `deploy_data/` ve `data/traffic_snapshots/` verileriyle birebir yeniden üretilebilir.
 
-**Geç kalma tanımı.** Öğrencinin yola ayırdığı süre (bütçe) aşılırsa geç kalınmış sayılır.
-Bütçe = pay × klasik Dijkstra rotasının o saatteki beklenen süresi (pay: `1,00`, `1,05`, `1,10`).
+### TomTom Referans Süre Doğrulaması (Araba, hafta içi, açık hava)
 
-**Kapsam.** Hafta içi, açık hava, kalkış `08:00` ve `17:30`; ESHOT durak konumlarından 14 başlangıç
-noktası × 2 saat = **28 yolculuk** (hem toplu taşıma hem tam İzmir araba ağı). Tüm sonuçlar repodaki
-`deploy_data/` verisiyle birebir yeniden üretilebilir.
-
-### Gün içi trafik korelasyonu (eklenen varsayım)
-
-Ekibin modelinde her yol parçasının hafif/ağır olması **birbirinden bağımsızdır**. Kötü bir trafik
-gününde yolların birlikte yavaşlamasını yansıtmak için benchmark'ta Gauss kopulası (`--corr`) bulunur:
-
-- `--corr 0`: ekibin modeli olduğu gibi (bağımsız kenarlar)
-- `--corr 0.6`: ana sonuçlarda kullanılan değer. **Bu değer ölçülmüş bir veri değil, varsayımdır.**
+| Rota ve Saat | TomTom Routing API (Referans) | Bizim MDP Ajanı | Fark |
+|---|---|---|---|
+| Görece → 2. Kapı `08:30` | 20,5 dk | 22,0 dk | +1,5 dk |
+| Görece → 2. Kapı `10:30` | 17,3 dk | 18,8 dk | +1,5 dk |
+| Görece → 2. Kapı `18:00` | 20,3 dk | 21,2 dk | +0,9 dk |
+| Konak → Hukuk `08:30` | 26,0 dk | 25,4 dk | -0,6 dk |
+| Konak → Hukuk `10:30` | 24,6 dk | 23,8 dk | -0,8 dk |
+| Konak → Hukuk `18:00` | 28,9 dk | 29,3 dk | +0,4 dk |
 
 ## 2. Sonuçlar
 
@@ -64,67 +65,67 @@ gününde yolların birlikte yavaşlamasını yansıtmak için benchmark'ta Gaus
 
 | Mod / Metrik | Klasik Dijkstra | Beklenen maliyetli Dijkstra | MDP |
 |---|---|---|---|
-| Araba — ortalama süre | 22,8 dk | 21,9 dk | 21,9 dk |
-| Araba — geç kalma (%10 pay) | %14,3 | %9,2 | %9,2 |
-| Toplu taşıma — ortalama süre | 74,7 dk | 72,6 dk | 72,7 dk |
-| Toplu taşıma — geç kalma (%10 pay) | %31,2 | %26,9 | %26,9 |
+| Araba — ortalama süre | 17,3 dk | 16,9 dk | 16,9 dk |
+| Araba — geç kalma (%10 pay) | %15,2 | %11,0 | %11,0 |
+| Toplu taşıma — ortalama süre | 63,6 dk | 63,2 dk | 63,2 dk |
+| Toplu taşıma — geç kalma (%10 pay) | %30,2 | %28,9 | %28,8 |
 
 ### 2.1 Toplu taşıma (korelasyon 0,6; 28 yolculuk × 300 gün)
 
 | Bütçe | Geç MDP | Geç Exp-Dijk | Geç Klasik | İyileşme (MDP vs Klasik) | Gecikme MDP | Gecikme Exp-Dijk | Gecikme Klasik | İyileşme |
 |---|---|---|---|---|---|---|---|---|
-| Pay yok | %43,1 | %42,5 | %47,6 | %9,6 | 4,11 dk | 4,10 dk | 5,11 dk | %19,6 |
-| %5 pay | %33,7 | %34,1 | %39,3 | %14,3 | 2,76 dk | 2,75 dk | 3,48 dk | %20,6 |
-| **%10 pay** | **%26,9** | **%26,9** | **%31,2** | **%13,8** | **1,74 dk** | **1,73 dk** | **2,19 dk** | **%20,8** |
+| Pay yok | %45,6 | %45,4 | %47,3 | %3,5 | 4,10 dk | 4,08 dk | 4,47 dk | %8,4 |
+| %5 pay | %34,8 | %34,6 | %37,0 | %6,0 | 2,88 dk | 2,87 dk | 3,15 dk | %8,8 |
+| **%10 pay** | **%28,8** | **%28,9** | **%30,2** | **%4,6** | **1,93 dk** | **1,92 dk** | **2,13 dk** | **%9,2** |
 
-Ortalama süre: MDP `72,7 dk` | Exp-Dijkstra `72,6 dk` | Klasik Dijkstra `74,7 dk`.
-P90: MDP `88,2 dk` | Exp-Dijkstra `88,2 dk` | Klasik Dijkstra `91,1 dk`.
+Ortalama süre: MDP `63,2 dk` | Exp-Dijkstra `63,2 dk` | Klasik Dijkstra `63,6 dk`.
+P90: MDP `78,4 dk` | Exp-Dijkstra `78,3 dk` | Klasik Dijkstra `79,2 dk`.
 
-28 yolculuğun 17'sinde MDP ve klasik Dijkstra aynı sonucu veriyor; ortalama 2,0 dk'lık farkın büyük
-bölümü uzun koridorlardan geliyor (Karşıyaka 17:30: `122,9` vs `143,5 dk`, geç kalma `%0,0` vs
-`%25,0`; Gaziemir 17:30: `113,5` vs `131,6 dk`, geç kalma `%0,0` vs `%26,0`; Karşıyaka 08:00: `105,0`
-vs `109,1 dk`). MDP ile Exp-Dijkstra hemen hemen her yolculukta aynı rotayı seçiyor.
+TomTom koridor medyanları gerçekçi hız seviyelerinde olduğundan (`08:00 = 1,32`, `17:00 = 1,40`),
+toplu taşıma süreleri şişmeden GTFS gerçekçiliğinde kalmaktadır (Şirinyer 08:00 `43,4 dk`, Bornova
+08:00 `62,6 dk`). 28 yolculuğun çoğunda üç yöntem aynı rotayı seçerken, en belirgin fark Gaziemir
+17:30'da (`101,9` vs `108,4 dk`, geç kalma `%14,3` vs `%29,7`) ve Kemer/Karşıyaka 08:00'de ortaya
+çıkmaktadır.
 
 ### 2.2 Araba (korelasyon 0,6; tam İzmir, 28 yolculuk × 300 gün)
 
 | Bütçe | Geç MDP | Geç Exp-Dijk | Geç Klasik | İyileşme (MDP vs Klasik) | Gecikme MDP | Gecikme Exp-Dijk | Gecikme Klasik | İyileşme |
 |---|---|---|---|---|---|---|---|---|
-| Pay yok | %34,9 | %34,9 | %47,6 | %26,7 | 0,50 dk | 0,50 dk | 0,85 dk | %41,4 |
-| %5 pay | %19,2 | %19,2 | %28,9 | %33,8 | 0,23 dk | 0,23 dk | 0,42 dk | %44,8 |
-| **%10 pay** | **%9,2** | **%9,2** | **%14,3** | **%35,6** | **0,09 dk** | **0,09 dk** | **0,18 dk** | **%47,5** |
+| Pay yok | %32,8 | %32,8 | %40,4 | %18,7 | 0,46 dk | 0,46 dk | 0,63 dk | %26,6 |
+| %5 pay | %19,3 | %19,3 | %25,0 | %22,6 | 0,24 dk | 0,24 dk | 0,35 dk | %30,4 |
+| **%10 pay** | **%11,0** | **%11,0** | **%15,2** | **%27,8** | **0,11 dk** | **0,11 dk** | **0,17 dk** | **%34,3** |
 
-Ortalama süre: MDP `21,9 dk` | Exp-Dijkstra `21,9 dk` | Klasik Dijkstra `22,8 dk`.
-P90: MDP `24,7 dk` | Exp-Dijkstra `24,7 dk` | Klasik Dijkstra `25,7 dk`.
+Ortalama süre: MDP `16,9 dk` | Exp-Dijkstra `16,9 dk` | Klasik Dijkstra `17,3 dk`.
+P90: MDP `19,1 dk` | Exp-Dijkstra `19,1 dk` | Klasik Dijkstra `19,7 dk`.
 
-**Yorum.** MDP ve Exp-Dijkstra 28 yolculuğun tamamında birebir aynı ortalamayı ve geç kalma oranını
-vermektedir. Klasik Dijkstra'ya karşı görülen 0,9 dk ortalama kazanç (Üçyol 17:30'da 4,0 dk, Konak
-17:30'da 3,3 dk, Kemer 17:30'da 3,2 dk), İzmir Çevreyolu (`motorway`) + Üst Giriş tercihinden gelir
-ve otoyol trafik duyarlılığı varsayımına (`ROAD_CLASS_SCALE["motorway"] = 0,55`) duyarlıdır.
+**Yorum.** Gerçek TomTom koridor hızları eklendiğinde önceki varsayımsal `motorway = 0,55` sapması
+ortadan kalkmıştır: örneğin Kemer 08:00/17:30 artık 20 km'lik çevre yolu yerine doğrudan Hukuk
+kapısını (`21,3 / 24,0 dk`) seçmektedir. Akşam zirvesinde (`17:30`) Üçyol (`26,9` vs `29,1 dk`, geç
+kalma `%0,7` vs `%18,3`), Konak (`28,4` vs `30,2 dk`, `%4,3` vs `%16,7`) ve Göksu (`12,7` vs
+`13,9 dk`, `%3,7` vs `%18,7`) için çevreyolu + Üst Giriş hâlâ gerçek avantaj sağlamaktadır.
 
 ### 2.3 Araba, bağımsız kenarlar (korelasyon 0; tam İzmir, 28 yolculuk)
 
 | Bütçe | Geç MDP | Geç Exp-Dijk | Geç Klasik | İyileşme | Gecikme MDP | Gecikme Exp-Dijk | Gecikme Klasik | İyileşme |
 |---|---|---|---|---|---|---|---|---|
-| Pay yok | %24,7 | %24,7 | %48,4 | %48,9 | 0,13 dk | 0,13 dk | 0,27 dk | %51,3 |
-| %5 pay | %4,2 | %4,2 | %6,7 | %37,6 | 0,02 dk | 0,02 dk | 0,04 dk | %39,9 |
-| %10 pay | %0,8 | %0,8 | %1,1 | %26,7 | 0,00 dk | 0,00 dk | 0,00 dk | %39,4 |
+| Pay yok | %29,3 | %29,3 | %46,3 | %36,8 | 0,12 dk | 0,12 dk | 0,20 dk | %40,7 |
+| %5 pay | %3,5 | %3,5 | %5,8 | %39,7 | 0,01 dk | 0,01 dk | 0,03 dk | %45,6 |
+| %10 pay | %0,5 | %0,5 | %0,7 | %33,9 | 0,00 dk | 0,00 dk | 0,00 dk | %34,6 |
 
-Ortalama süre: MDP `21,8 dk` | Exp-Dijkstra `21,8 dk` | Klasik Dijkstra `22,7 dk` (P90 `22,9 / 22,9 / 23,6 dk`).
+Ortalama süre: MDP `16,9 dk` | Exp-Dijkstra `16,9 dk` | Klasik Dijkstra `17,2 dk` (P90 `17,6 / 17,6 / 17,9 dk`).
 
 ## 3. Sınırlar ve Gözlemler
 
 1. **MDP ≈ Beklenen maliyetli Dijkstra.** Kenar geçişleri bağımsız olduğundan yolda gözlenen gecikme
    sonraki segmentlerin olasılıklarını güncellemez; ajan ayrıca riske duyarsızdır (yalnızca ortalama
    süreyi küçültür).
-2. **Korelasyon değeri (0,6) ve yol sınıfı katsayıları (otoyol 0,55) varsayımdır.** Gerçek yolculuk
-   kayıtlarıyla saha doğrulaması yapılmamıştır.
-3. **Saatlik profil şehir ortalamasıdır (canlı trafik değildir).** TomTom 2025 İzmir hafta içi saatlik
-   değerleri tüm şehir ortalaması araba sürelerinden türetilmiştir; `scripts/calibrate_izum.py` yeniden
-   çalıştırılırsa üzerine İZUM kalibrasyonu yazılır (eski değerler `hourly_traffic_izum_backup` altında
-   saklanmıştır).
+2. **Korelasyon değeri (0,6) varsayımdır.**
+3. **TomTom verisi tarihsel koridor profilidir (canlı trafik değildir).** 20 ana koridorun 2027-01-13
+   (Çarşamba) ve 2027-01-16 (Cumartesi) referans günleri için çekilen saatlik tarihsel profilleridir;
+   `scripts/calibrate_izum.py` yeniden çalıştırılırsa profilin üzerine İZUM kalibrasyonu yazılır.
 4. **GTFS sıklık modeli ve aktarma cezası.** GTFS saat tablosu olarak değil kalkış saatindeki sıklık
    (`bekleme = 30 / sefer_sayısı`) olarak kullanılır; İZBAN takvimi 01.01.2025'te sona ermiştir.
-   Toplu taşıma maliyetine her inişte 5 dk aktarma cezası eklenir (fiziksel süre değil zahmet cezası).
+   Toplu taşıma maliyetine her inişte 5 dk aktarma cezası eklenir.
 5. **ESHOT 390 GTFS tarifesi.** Resmi GTFS `stop_times.txt` dosyasında Ege Üniversitesi Hastanesi →
    Kampüs Çıkış tek segmenti 31–34 dk (toplam hat 38–41 dk) kayıtlıdır; veriye elle müdahale edilmedi.
 6. **Monte Carlo hatası.** 300 gün ile tek bir yolculuğun geç kalma oranının standart hatası en fazla
@@ -147,4 +148,5 @@ python scripts/benchmark_lateness.py --samples 300 --corr 0   --csv docs/degerle
 python scripts/benchmark_lateness.py --mode transit --samples 300 --corr 0.6 --csv docs/degerlendirme/toplu_tasima_korelasyon06.csv
 ```
 
-Repodaki `deploy_data/` verisi ve varsayılan tohum (`--seed 7`) ile tüm sonuçlar birebir tekrarlanır.
+Repodaki `deploy_data/` ve `data/traffic_snapshots/` verileriyle (varsayılan `--seed 7`) tüm sonuçlar
+birebir tekrarlanır.

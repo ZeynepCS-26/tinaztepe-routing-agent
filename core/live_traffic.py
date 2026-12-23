@@ -49,8 +49,8 @@ _CELL_DEG = 0.003  # ~300 m mekansal ızgara hücresi
 LIVE_MAX_AGE_MIN = 30.0  # Bu süreden eski snapshot "canlı" değil, "tarihsel" kabul edilir
 _MEM_CACHE: Dict[Tuple[str, int], Tuple[Optional["TrafficOverlay"], str]] = {}
 DEFAULT_EMPIRICAL_LABEL = (
-    "Tarihsel Profil: TomTom 2025 İzmir Saatlik Trafik (hafta içi 06–20) + "
-    "İZBB İZUM Kalibrasyonu (canlı trafik değildir)"
+    "Tarihsel Profil: TomTom Routing İzmir Saatlik Trafik + "
+    "İZBB İZUM Olay Riski Kalibrasyonu (canlı trafik değildir)"
 )
 
 
@@ -229,6 +229,11 @@ def load_snapshot(day_type: str, hour: int,
                   max_age_min: float = LIVE_MAX_AGE_MIN) -> Optional[TrafficOverlay]:
     """Kayıtlı snapshot'ı yükler ve yaşına göre 'live' (<=30 dk) veya 'historical' olarak etiketler."""
     path = snapshot_path(day_type, hour)
+    if not os.path.exists(path) and day_type != "weekday":
+        # Hafta sonu çift saatlerde örneklenen snapshot'lar için en yakın önceki saate bak
+        alt = snapshot_path(day_type, (int(hour) - 1) % 24)
+        if os.path.exists(alt):
+            path = alt
     if not os.path.exists(path):
         return None
     try:
@@ -239,8 +244,14 @@ def load_snapshot(day_type: str, hour: int,
             return None
         captured = str(data.get("captured_at", ""))
         raw_prov = str(data.get("provider", "API"))
+        forced_tier = str(data.get("tier", "")).lower()
         age = _snapshot_age_minutes(captured)
-        if age is not None and age <= max_age_min:
+        if forced_tier == "historical":
+            tier = "historical"
+            ref_date = str(data.get("reference_date", ""))
+            suffix = f", ref {ref_date}" if ref_date else ""
+            label = f"{raw_prov} (saat {int(hour) % 24:02d}:00{suffix}; canlı trafik değildir)"
+        elif age is not None and age <= max_age_min:
             tier = "live"
             label = f"Canlı Trafik ({raw_prov}, {int(round(age))} dk önce)"
         else:

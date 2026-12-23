@@ -105,12 +105,13 @@ arşivlerini otomatik olarak hazırlar (~513 MB RAM).
 
 ## Varsayımlar ve sınırlar
 
-- **Tarihsel Trafik Profili (canlı trafik değildir):** Hafta içi `06:00–20:00` baz saatlik çarpanları
-  TomTom Traffic Index İzmir 2025 şehir ortalaması araba sürelerinden (~15,5 dk serbest akışa bölünerek);
-  diğer saatler, hafta sonu ve olay/kaza riski (`p_heavy`) İzmir Büyükşehir Belediyesi (İZUM) açık veri
-  portalındaki **72.967 kayıtlık birleşik veri tabanından** (19.003 ana arter hız/süre ölçümü, 28.484 araç
-  sayımı, 25.480 kaza/arıza kaydı) gelir. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk
-  içindeki veriler "Canlı Trafik", daha eski kayıtlar ise açıkça "Tarihsel Snapshot" etiketiyle kullanılır.
+- **Tarihsel Koridor Trafiği (canlı trafik değildir):** `scripts/build_tomtom_corridors.py` ile TomTom
+  Routing API (`departAt` + `traffic=true`) üzerinden İzmir'in 20 ana koridoru için çekilen saatlik
+  tarihsel trafik snapshot'ları (`data/traffic_snapshots/`, hafta içi 06–23 ve hafta sonu 08–22) ile
+  İzmir Büyükşehir Belediyesi (İZUM) açık veri portalındaki **72.967 kayıtlık birleşik veri tabanından**
+  (19.003 ana arter hız/süre ölçümü, 28.484 araç sayımı, 25.480 kaza/arıza kaydı) türetilen olay/kaza
+  riski (`p_heavy`) kullanılır. `.env` içinde `HERE_API_KEY` / `TOMTOM_API_KEY` varsa 30 dk içindeki
+  veriler "Canlı Trafik" etiketiyle öne alınır.
 - Yol ağı: kentsel İzmir (Urla-Menderes-Çiğli-Karşıyaka-Bornova-Buca-Gaziemir). Dışı kapsam dışı.
 - İZBAN takvim verisi eski (2022-2025); sefer düzeni olarak kullanılıyor.
 - Zaman 5 dk çözünürlükte ayrıklaştırılmıştır.
