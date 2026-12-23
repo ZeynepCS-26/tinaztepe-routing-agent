@@ -160,13 +160,13 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 </template>
 
 <template id="s-sorun">
-  <p class="label">Sorun · Karşıyaka → kampüs, 17:30</p>
+  <p class="label">Sorun · Gaziemir → kampüs, 17:30</p>
   <h2>Önemli olan ortalama değil, kötü gün</h2>
   <div class="row">
-    <div class="part"><p class="big">143 dk</p><p class="cap">ortalama gün</p></div>
-    <div class="part"><p class="big" style="color:var(--dij)">165 dk</p><p class="cap">her 10 günün en kötüsü</p></div>
+    <div class="part"><p class="big">108 dk</p><p class="cap">ortalama gün</p></div>
+    <div class="part"><p class="big" style="color:var(--dij)">132 dk</p><p class="cap">her 10 günün en kötüsü</p></div>
   </div>
-  <p class="part note hand">+22 dk = geç kaldın</p>
+  <p class="part note hand">+24 dk = geç kaldın</p>
   <p class="src">klasik en kısa yol · 300 simüle gün</p>
 </template>
 
@@ -187,7 +187,7 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   <ul class="plain">
     <li class="part"><b>Yol ağı</b><span>OpenStreetMap</span></li>
     <li class="part"><b>Toplu taşıma</b><span>909 sefer deseni</span></li>
-    <li class="part"><b>Trafik</b><span>72.967 İZUM ölçümü</span></li>
+    <li class="part"><b>Trafik</b><span>TomTom, 20 ana koridor</span></li>
   </ul>
 </template>
 
@@ -202,42 +202,42 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
 </template>
 
 <template id="s-kars">
-  <p class="label">Karşıyaka → kampüs · 17:30</p>
+  <p class="label">Gaziemir → kampüs · 17:30</p>
   <h2>Aynı yolculuk, iki karar</h2>
-  <p class="part"><span class="sw d"></span><b>Dijkstra</b> · aktarmasız ESHOT 290, yolun tamamı trafikte · 300 günün 75’inde geç</p>
-  <div class="part"><p><span class="sw"></span><b>MDP ajanı</b> · İZBAN ile Şirinyer, orada ESHOT 515 · <span class="mark">hiç geç kalmadı</span></p>
-  <p class="note hand">trafik yerine rayı seçti</p></div>
+  <p class="part"><span class="sw d"></span><b>Dijkstra</b> · aktarmasız ESHOT 353, yolun tamamı trafikte · 300 günün 89’unda geç</p>
+  <div class="part"><p><span class="sw"></span><b>MDP ajanı</b> · İZBAN ile Şirinyer, orada ESHOT 515 · <span class="mark">43 gün geç</span></p>
+  <p class="note hand">rayı seçti, geç gün yarıya indi</p></div>
 </template>
 
 <template id="s-olcum">
-  <p class="label">Ölçüm · tek yolculuk: Karşıyaka 17:30</p>
+  <p class="label">Ölçüm · tek yolculuk: Gaziemir 17:30</p>
   <h2>Aynı 300 günü iki kez yaşattık</h2>
   <p>Aynı trafik, aynı rötarlar: fark yalnızca rotadan.</p>
-  <p class="part"><span class="sq d"></span>Dijkstra: <b>75 gün</b> geç</p>
-  <p class="part"><span class="sq"></span>MDP ajanı: <b>0 gün</b></p>
-  <p class="src">her kare bir gün · Karşıyaka 17:30 · %10 pay</p>
+  <p class="part"><span class="sq d"></span>Dijkstra: <b>89 gün</b> geç</p>
+  <p class="part"><span class="sq"></span>MDP ajanı: <b>43 gün</b> geç</p>
+  <p class="src">her kare bir gün · Gaziemir 17:30 · %10 pay</p>
 </template>
 
 <template id="s-sonuc">
   <p class="label">Sonuç · tüm toplu taşıma yolculukları</p>
-  <h2>Gecikme %21 azaldı</h2>
+  <h2>Gecikme %9 azaldı</h2>
   <p>Bu sefer tek yolculuk değil, 28 yolculuğun hepsi: her gün 28 yolculuk × 300 gün = toplam 8.400 yolculuk.</p>
-  <p class="part"><span class="sq d"></span>Dijkstra · yolculuk başına ortalama 2,19 dk gecikme</p>
-  <p class="part"><span class="sq"></span>MDP ajanı · 1,74 dk <span class="cap">(2,19 → 1,74: %21 daha az)</span></p>
+  <p class="part"><span class="sq d"></span>Dijkstra · yolculuk başına ortalama 2,13 dk gecikme</p>
+  <p class="part"><span class="sq"></span>MDP ajanı · 1,93 dk <span class="cap">(2,13 → 1,93: %9 daha az)</span></p>
   <div class="part row" style="margin-top:10px">
-    <div><p class="big" style="font-size:clamp(26px,2.2vw,36px);white-space:nowrap">%31,2 → %26,9</p><p class="cap">geç kalınan yolculuk</p></div>
-    <div><p class="big" style="font-size:clamp(26px,2.2vw,36px);white-space:nowrap">91,1 → 88,2</p><p class="cap">dk kötü gün</p></div>
+    <div><p class="big" style="font-size:clamp(24px,1.95vw,32px);white-space:nowrap">%30,2 → %28,8</p><p class="cap">geç kalınan yolculuk</p></div>
+    <div><p class="big" style="font-size:clamp(24px,1.95vw,32px);white-space:nowrap">79,2 → 78,4</p><p class="cap">dk kötü gün</p></div>
   </div>
-  <p class="src">Karşıyaka’daki 0 gün bu ortalamanın içinde · %10 pay</p>
+  <p class="src">Gaziemir 17:30 da bu ortalamanın içinde · %10 pay</p>
 </template>
 
 <template id="s-bes">
   <p class="label">Kazanç nereden geliyor</p>
-  <h2>Farkı sekiz yolculuk yaratıyor</h2>
-  <p>28 yolculuk ölçtük: 14 başlangıç noktasından kampüse, 08:00 ve 17:30. Sekizinde ajan 1 ile 21 dk arasında kazandırıyor:</p>
-  <ul class="tight"><li>Karşıyaka ve Kemer, iki saatte de</li><li>Gaziemir, Evka-1, Buca Kooperatif, Göksu: 17:30</li></ul>
-  <p class="cap"><span class="sq d"></span>Dijkstra &nbsp; <span class="sq"></span>MDP · en büyük beş kazanç, ortalama süre (dk)</p>
-  <p class="part" style="margin-top:10px">Kalan 20 yolculukta fark en çok 0,3 dk; 15’inde sonuç birebir aynı.</p>
+  <h2>Farkı beş yolculuk yaratıyor</h2>
+  <p>28 yolculuk ölçtük: 14 başlangıç noktasından kampüse, 08:00 ve 17:30. Beşinde ajan 0,2 ile 6,4 dk arasında kazandırıyor:</p>
+  <ul class="tight"><li>17:30: Gaziemir, Buca Belediye, Evka-1</li><li>08:00: Kemer, Karşıyaka</li></ul>
+  <p class="cap"><span class="sq d"></span>Dijkstra &nbsp; <span class="sq"></span>MDP · ortalama süre (dk)</p>
+  <p class="part" style="margin-top:10px">Kalan 23 yolculukta iki yöntem aynı sonucu verdi.</p>
   <p class="part note hand">aynı rota → aynı sonuç</p>
 </template>
 
@@ -245,8 +245,8 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
   <p class="label">Ek · ana hedef toplu taşıma</p>
   <h2>Aynı ajan arabada da çalışıyor</h2>
   <p>Projenin hedefi toplu taşıma. Yöntem genel olduğu için İzmir yol ağında araba için de denedik.</p>
-  <div class="part"><p class="big" style="font-size:clamp(34px,3.2vw,52px);white-space:nowrap">%28,9 → %19,2</p><p class="cap">geç kalınan yolculuk oranı · Dijkstra → MDP</p></div>
-  <div class="part" style="margin-top:10px"><p>Ama yolculuk ortalamada yalnızca <span class="mark">0,9 dk</span> kısalıyor (22,8 → 21,9 dk). Yola ayrılan süreye sadece %5 pay bıraktığımız için saniyelik farklar büyük bir yüzde gibi görünüyor.</p>
+  <div class="part"><p class="big" style="font-size:clamp(34px,3.2vw,52px);white-space:nowrap">%25,0 → %19,3</p><p class="cap">geç kalınan yolculuk oranı · Dijkstra → MDP</p></div>
+  <div class="part" style="margin-top:10px"><p>Ama yolculuk ortalamada yalnızca <span class="mark">0,4 dk</span> kısalıyor (17,3 → 16,9 dk). Yola ayrılan süreye sadece %5 pay bıraktığımız için saniyelik farklar büyük bir yüzde gibi görünüyor.</p>
   <p style="margin-top:8px">Ajanın asıl katkısı toplu taşımada: otobüs yolculuğunu daha güvenilir yapıyor. Güvenilir ve ucuz bir toplu taşıma, kişisel araç yerine otobüsü seçmek için bir sebep.</p>
   <p class="note hand">toplu taşımayı teşvik eder</p></div>
 </template>
@@ -258,7 +258,7 @@ ul.plain li .tag.t-shut,.t-shut{background:color-mix(in srgb,var(--dij) 18%,tran
     <li>Başlangıç noktasını seç</li>
     <li>Saat, gün, hava, ulaşım türü</li>
     <li>Rotayı hesapla: ajan mor çizgi, Dijkstra kırmızı kesikli</li>
-    <li>Farkı görmek için: Karşıyaka, 17:30, toplu taşıma. Dijkstra aktarmasız 290 (144 dk), ajan İZBAN + 515 (122 dk)</li>
+    <li>Farkı görmek için: Gaziemir, 17:30, toplu taşıma. Dijkstra aktarmasız 353 (107 dk), ajan İZBAN + 515 (101 dk)</li>
   </ol>
   <p style="margin-top:10px">Birçok yolculukta iki yöntem aynı rotayı seçiyor; uygulama bunu da söylüyor.</p>
   <p class="src" id="demoLink"><a href="https://tinaztepe-rota.streamlit.app" target="_blank" rel="noopener" style="color:inherit">tinaztepe-rota.streamlit.app</a></p>
@@ -369,19 +369,19 @@ const area = q => (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][
 const ring = (x, y, z, r) => Array.from({length:28}, (_,i)=>pr(x+Math.cos(i*.2244)*r, y+Math.sin(i*.2244)*r, z));
 
 // Yol ağı: durak değişince bir kez çizilir. Kenarlar arka plana doğru yumuşakça kaybolur.
-const ROADS = {minor:parsePath(M.minor), mid:parsePath(M.mid), major:parsePath(M.major), net:parsePath(M.net), north:parsePath(M.north)};
+const ROADS = {minor:parsePath(M.minor), mid:parsePath(M.mid), major:parsePath(M.major), net:parsePath(M.net), north:parsePath(M.north), south:parsePath(M.south)};
 function drawRoads(){
   const PAD = 40, F = 420, mk = ([x0,y0,x1,y1]) => (x,y) => clamp01((x-x0+PAD)/F)*clamp01((x1+PAD-x)/F)*clamp01((y-y0+PAD)/F)*clamp01((y1+PAD-y)/F);
-  const fade = mk(M.bbox), fadeN = mk(M.nbox);  // kuzey (Karşıyaka-Bornova) zemini ayrı solar
+  const fade = mk(M.bbox), fadeN = mk(M.nbox), fadeS = mk(M.sbox);  // kuzey ve Gaziemir zemini ayrı solar
   bc.setTransform(V.dpr,0,0,V.dpr,0,0); bc.clearRect(0,0,V.w,V.h);
-  for (const [p,v,w] of [['north','--mid',5],['net','--mid',3],['minor','--minor',2],['mid','--midc',6],['mid','--mid',3.6],['major','--majc',10],['major','--maj',6.5]])
-    if (p!=='north' || wide()) strokeLines(bc, ROADS[p], w, 0, col(`var(${v})`), p==='north' ? fadeN : fade);
+  for (const [p,v,w] of [['north','--mid',5],['south','--mid',4],['net','--mid',3],['minor','--minor',2],['mid','--midc',6],['mid','--mid',3.6],['major','--majc',10],['major','--maj',6.5]])
+    if (p==='north' ? far() : p!=='south' || wide()) strokeLines(bc, ROADS[p], w, 0, col(`var(${v})`), p==='north' ? fadeN : p==='south' ? fadeS : fade);
 }
-const R = {kemM:M.routes.kemer.mdp, karM:M.routes.kar.mdp, karD:M.routes.kar.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
+const R = {kemM:M.routes.kemer.mdp, gazM:M.routes.gaz.mdp, gazD:M.routes.gaz.dij, kozM:M.routes.kozagac.mdp, kozD:M.routes.kozagac.dij, carM:M.routes.car.mdp, carD:M.routes.car.dij};
 const rEl = {};
 // Sağdan akan trafik: rotalar sağ şeritte ve 2. kapının yanındaki son durakta biter. MDP ve Dijkstra farklı şeritlerde, üst üste binmez.
-const LANE = {kemM:10, karM:10, kozM:10, karD:26, kozD:26, carM:10, carD:26};
-const RETURN = new Set(['kemM','karM','kozM','karD','kozD']);  // otobüslü rotalar
+const LANE = {kemM:10, gazM:10, kozM:10, gazD:26, kozD:26, carM:10, carD:26};
+const RETURN = new Set(['kemM','gazM','kozM','gazD','kozD']);  // otobüslü rotalar
 function lanePts(d, off){
   const tmp = document.createElementNS(NS,'path'); tmp.setAttribute('d', d); $('#routes').appendChild(tmp);
   const L = tmp.getTotalLength(), pts = [];
@@ -411,8 +411,8 @@ for (const [k,d0] of Object.entries(R)) {
 }
 const at = (k,f) => { const p=rEl[k], q=p.getPointAtLength(f*p._len); return [q.x,q.y]; };
 
-// Karşıyaka yolculuğunun geniş haritası: kuzey zemini ve yer adları yalnızca bu duraklarda çizilir
-const WIDE = new Set(['sorun','mdp','kars','sinir']), wide = () => viewScene >= 0 && WIDE.has(scenes[viewScene].t);
+// Gaziemir yolculuğunun geniş haritası; kuzey zemini yalnızca Sınırlar durağında çizilir
+const WIDE = new Set(['sorun','mdp','kars','sinir']), wide = () => viewScene >= 0 && WIDE.has(scenes[viewScene].t), far = () => wide() && scenes[viewScene].t==='sinir';
 // Yer adları ve kapılar
 const PINS = [[...M.gates.hukuk,'var(--mdp)',1],[...M.gates.ust,'var(--mdp)',1],[...M.closed.bati,'var(--dij)',1]];
 const NAMES = Object.entries(M.places).filter(([n])=>n!=='Kampüs');
@@ -451,13 +451,13 @@ function svgFx(layer, tag, attrs, s, k=0){
 }
 const C = {mdp:'var(--mdp)', dij:'var(--dij)', ink:'var(--ink)'};
 const [hx,hy] = M.gates.hukuk, [ux,uy] = M.gates.ust, [bx_,by_] = M.closed.bati;
-const [sx0,sy0] = M.places['Karşıyaka'], [kx0,ky0] = M.places['Kozağaç'];
+const [sx0,sy0] = M.places['Gaziemir'], [kx0,ky0] = M.places['Kozağaç'];
 
-// Sorun: Karşıyaka’dan çıkış, kapıda iki ayrı varış saati, kötü günde trafik
-bb(sx0, sy0, '<small>hafta içi</small>17:30 Karşıyaka', {s:'sorun', size:70});
-bb(ux-330, uy, '<small>ortalama gün</small><span class="n">19:53</span>', {s:'sorun', k:1, size:78, c:C.mdp, stem:1.6});
-bb(ux, uy, '<small>kötü gün</small><span class="n" style="color:var(--dij)">20:15</span>', {s:'sorun', k:2, size:78, c:C.dij, stem:5});
-svgFx(2, 'path', {d:R.karD, class:'traffic'}, 'sorun', 2);
+// Sorun: Gaziemir’den çıkış, kapıda iki ayrı varış saati, kötü günde trafik
+bb(sx0, sy0, '<small>hafta içi</small>17:30 Gaziemir', {s:'sorun', size:70});
+bb(ux-330, uy, '<small>ortalama gün</small><span class="n">19:18</span>', {s:'sorun', k:1, size:78, c:C.mdp, stem:1.6});
+bb(ux, uy, '<small>kötü gün</small><span class="n" style="color:var(--dij)">19:42</span>', {s:'sorun', k:2, size:78, c:C.dij, stem:5});
+svgFx(2, 'path', {d:R.gazD, class:'traffic'}, 'sorun', 2);
 
 // Kapılar
 bb(hx, hy, 'Hukuk kapısı <span class="tag t-open">açık</span>', {s:'kapi', k:1, size:13});
@@ -469,54 +469,55 @@ item({type:'cross', x:bx_, y:by_}, 'kapi', 3);
 // Katman adları ekrana dönük etiketler: düz durur, katmanla birlikte yükselir.
 bb(1080, 1180, '1 · Yol ağı<small>OpenStreetMap · OSMnx</small>', {s:'veri', k:1, size:72, stem:.6, c:C.ink}).classList.add('lz0');
 bb(1200, 1180, '2 · Toplu taşıma<small>ESHOT · İZBAN · Metro · Tramvay</small>', {s:'veri', k:2, size:72, stem:.6, c:C.mdp}).classList.add('lz1');
-bb(1820, 1180, '3 · Trafik<small>İZUM · 72.967 ölçüm</small>', {s:'veri', k:3, size:72, stem:.6, c:C.dij}).classList.add('lz2');
+bb(1820, 1180, '3 · Trafik<small>TomTom · 20 koridor + İZUM kaza kayıtları</small>', {s:'veri', k:3, size:72, stem:.6, c:C.dij}).classList.add('lz2');
 svgFx(2, 'path', {d:M.major, class:'traffic'}, 'veri', 3);
 
-// MDP: Karşıyaka çıkışı = karar anı (İZBAN'a mı, 290'a mı?)
-const DV = M.places['Karşıyaka'];
-{ const m = at('karM',.4), d = at('karD',.62);
-  bb(...DV, '<small>durum</small>Karşıyaka · 17:30', {s:'mdp', size:66, stem:1.4});
+// MDP: Gaziemir çıkışı = karar anı (İZBAN'a mı, 353'e mi?)
+const DV = M.places['Gaziemir'];
+{ const m = at('gazM',.62), d = at('gazD',.42);
+  bb(...DV, '<small>durum</small>Gaziemir · 17:30', {s:'mdp', size:66, stem:1.4});
   bb(...m, '<small>eylem</small>İZBAN, sonra 515', {s:'mdp', k:1, size:62, c:C.mdp});
-  bb(...d, '<small>eylem</small>aktarmasız 290', {s:'mdp', k:1, size:62, c:C.dij, d:.15});
-  bb(...m, '<span style="color:var(--mdp)">rayda trafik yok</span><br><span style="color:var(--dij)">rötar ×2,5</span>', {s:'mdp', k:2, size:62, stem:4.6});
-  bb(...d, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:62, stem:4.6, d:.15}); }
+  bb(...d, '<small>eylem</small>aktarmasız 353', {s:'mdp', k:1, size:62, c:C.dij, d:.15});
+  bb(...m, '<span style="color:var(--mdp)">rayda trafik yok</span><br><span style="color:var(--dij)">rötar ×2,5</span>', {s:'mdp', k:2, size:62, z:350, stem:.3});
+  bb(...d, '<span style="color:var(--mdp)">hafif ×0,85</span><br><span style="color:var(--dij)">ağır ×1,4</span>', {s:'mdp', k:2, size:62, z:350, stem:.3, d:.15}); }
 { // Value Iteration: kampüsten geriye doğru yayılan "kalan beklenen süre" (temsili)
   for (let i=0;i<3;i++){
-    const f = [.86,.74,.57][i], [x,y] = at('karM', f);
-    bb(x, y, `V ≈ ${Math.max(1,Math.round(123*(1-f)))} dk`, {s:'mdp', k:3, size:54, stem:1.2, c:C.mdp, d:.12+i*.28});
+    const f = [.9,.77,.17][i], [x,y] = at('gazM', f);
+    bb(x, y, `V ≈ ${Math.max(1,Math.round(102*(1-f)))} dk`, {s:'mdp', k:3, size:54, stem:1.2, c:C.mdp, d:.12+i*.28});
   }
 }
 
 // Karşılaştırma: iki rotanın ortasında sonuç etiketleri
-{ const [dx,dy]=at('karD',.62), [mx,my]=at('karM',.4);
+{ const [dx,dy]=at('gazD',.42), [mx,my]=at('gazM',.8);
   bb(sx0, sy0, '17:30 çıkış', {s:'kars', size:66});
-  bb(dx, dy, '<small>Dijkstra · ESHOT 290</small><span class="n">143,5</span> dk · kötü gün 165,2', {s:'kars', k:1, size:66, c:C.dij});
+  bb(dx, dy, '<small>Dijkstra · ESHOT 353</small><span class="n">108,4</span> dk · kötü gün 132,0', {s:'kars', k:1, size:66, c:C.dij});
   bb(...M.places['Şirinyer İZBAN'], '<small>aktarma</small>İZBAN → ESHOT 515', {s:'kars', k:2, size:58, c:C.mdp, stem:1.2});
-  bb(mx, my, '<small>MDP ajanı · İZBAN + 515</small><span class="n">122,9</span> dk · kötü gün 149,1', {s:'kars', k:2, size:66, c:C.mdp}); }
+  bb(mx, my, '<small>MDP ajanı · İZBAN + 515</small><span class="n">101,9</span> dk · kötü gün 122,7', {s:'kars', k:2, size:66, c:C.mdp}); }
 
 // Ölçüm: her kare bir gün; geç kalınan günler yükselir
 function grid(x, y, s, a, lateSet, mdp){ item({type:'grid', x, y, late:lateSet, mdp}, s, 0, a); }
-{ const late=new Set(); let seed=7; while(late.size<75){ seed=(seed*16807)%2147483647; late.add(seed%300); }
+{ const late=new Set(); let seed=7; while(late.size<89){ seed=(seed*16807)%2147483647; late.add(seed%300); }
   grid(880, 980, 'olcum', 1, late, false);
-  grid(1230, 980, 'olcum', 2, null, true);
+  const lateM=new Set(); seed=11; while(lateM.size<43){ seed=(seed*16807)%2147483647; lateM.add(seed%300); }
+  grid(1230, 980, 'olcum', 2, lateM, true);
   bb(1210, 1300, 'Aynı 300 gün, her kare bir gün<small>geç kalınan gün yükselir ve renklenir</small>', {s:'olcum', size:20, stem:.4, c:C.ink});
   bb(1036, 1240, 'Dijkstra', {s:'olcum', size:20, stem:.4, c:C.dij});
   bb(1386, 1240, 'MDP ajanı', {s:'olcum', size:20, stem:.4, c:C.mdp});
-  bb(1036, 1100, '<span class="n" style="color:var(--dij)">75</span> gün geç', {s:'olcum', k:1, size:22, z:60, c:C.dij, d:.7});
-  bb(1386, 1100, '<span class="n" style="color:var(--mdp)">0</span> gün geç', {s:'olcum', k:2, size:22, z:20, c:C.mdp, d:.4}); }
+  bb(1036, 1100, '<span class="n" style="color:var(--dij)">89</span> gün geç', {s:'olcum', k:1, size:22, z:60, c:C.dij, d:.7});
+  bb(1386, 1100, '<span class="n" style="color:var(--mdp)">43</span> gün geç', {s:'olcum', k:2, size:22, z:20, c:C.mdp, d:.4}); }
 
 // Sonuç: kampüsün yanında iki sütun, yükseklik = yolculuk başına ortalama gecikme
 { const X=1470, Y=600, H=116;
-  box(X, Y, 80, 80, 2.19*H, C.dij, {s:'sonuc', k:1});
-  box(X+130, Y, 80, 80, 1.74*H, C.mdp, {s:'sonuc', k:2});
-  bb(X+40, Y+40, '<span class="n">2,19</span> dk', {s:'sonuc', k:1, size:24, z:2.19*H, stem:.6, c:C.dij, d:.9});
-  bb(X+170, Y+40, '<span class="n">1,74</span> dk', {s:'sonuc', k:2, size:24, z:1.74*H, stem:.6, c:C.mdp, d:.9});
+  box(X, Y, 80, 80, 2.13*H, C.dij, {s:'sonuc', k:1});
+  box(X+130, Y, 80, 80, 1.93*H, C.mdp, {s:'sonuc', k:2});
+  bb(X+40, Y+40, '<span class="n">2,13</span> dk', {s:'sonuc', k:1, size:24, z:2.13*H, stem:.6, c:C.dij, d:.9});
+  bb(X+170, Y+40, '<span class="n">1,93</span> dk', {s:'sonuc', k:2, size:24, z:1.93*H, stem:.6, c:C.mdp, d:.9});
   bb(X+40, Y+120, 'Dijkstra', {s:'sonuc', k:1, size:18, stem:.3, flat:1});
   bb(X+170, Y+120, 'MDP ajanı', {s:'sonuc', k:2, size:18, stem:.3, flat:1});
-  bb(X+105, Y+40, '<small>geç kalınan yolculuk</small>%31,2 → <b style="color:var(--mdp)">%26,9</b>', {s:'sonuc', k:3, size:18, z:2.19*H+30, c:C.mdp}); }
+  bb(X+105, Y+40, '<small>geç kalınan yolculuk</small>%30,2 → <b style="color:var(--mdp)">%28,8</b>', {s:'sonuc', k:3, size:18, z:2.13*H+30, c:C.mdp}); }
 
-// En büyük beş kazanç: ortalama süre, dakika başına 2,2 px
-{ const T=[['Karşıyaka','17:30',122.9,143.5],['Gaziemir','17:30',113.5,131.6],['Karşıyaka','08:00',105.0,109.1],['Evka-1','17:30',84.6,88.7],['Kemer','17:30',100.4,104.3]];
+// Beş kazanç: ortalama süre, dakika başına 2,2 px
+{ const T=[['Gaziemir','17:30',101.9,108.4],['Kemer','08:00',71.6,73.8],['Karşıyaka','08:00',102.4,103.6],['Buca Bel.','17:30',44.4,45.2],['Evka-1','17:30',75.9,76.1]];
   const H=2.2, Y=560;
   T.forEach(([n,t,m,d],i)=>{ const X=860+i*150;
     box(X, Y, 48, 48, d*H, C.dij, {s:'bes', d:i*.12});
@@ -529,9 +530,9 @@ function grid(x, y, s, a, lateSet, mdp){ item({type:'grid', x, y, late:lateSet, 
 
 // Araba: iki rota, kötü günde Dijkstra’nın yolunda trafik
 { const [dx,dy]=at('carD',.55), [mx,my]=at('carM',.45);
-  bb(dx, dy, '<small>Dijkstra</small><span class="n">%28,9</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.dij});
-  bb(mx, my, '<small>MDP ajanı</small><span class="n">%19,2</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.mdp, d:.2});
-  bb(hx+40, hy+20, '<small>ortalama süre</small>22,8 → 21,9 dk', {s:'araba', k:2, size:18, stem:3});
+  bb(dx, dy, '<small>Dijkstra</small><span class="n">%25,0</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.dij});
+  bb(mx, my, '<small>MDP ajanı</small><span class="n">%19,3</span> yolculuk geç', {s:'araba', k:1, size:18, c:C.mdp, d:.2});
+  bb(hx+40, hy+20, '<small>ortalama süre</small>17,3 → 16,9 dk', {s:'araba', k:2, size:18, stem:3});
   svgFx(2, 'path', {d:R.carD, class:'traffic'}, 'araba', 2); }
 
 // Demo
@@ -547,12 +548,12 @@ bb(870, 2250, 'ölçülmedi: yağmur ve hafta sonu', {s:'sinir', k:2, size:105, 
 // cam: x,y haritadaki odak (px), s yakınlık, rx eğim, rz dönüş
 const scenes = [
   {t:'kapak', name:'Kalkış',        parts:0, cam:{x:620,y:600,s:.66,rx:64,rz:-16}, routes:['kemM'], cover:1},
-  {t:'sorun', name:'Sorun',         parts:3, cam:{x:940,y:-130,s:.31,rx:50,rz:-4}, routes:['karD']},
+  {t:'sorun', name:'Sorun',         parts:3, cam:{x:860,y:1330,s:.345,rx:50,rz:-4}, routes:['gazD']},
   {t:'kapi',  name:'Kapılar',       parts:4, cam:{x:1580,y:790,s:1.6,rx:64,rz:6}, routes:[[],[],[],[],['kemM','kozM']], gates:1},
   {t:'veri',  name:'Veri',          parts:3, cam:{x:1300,y:760,s:.36,rx:70,rz:-14}, routes:[[],[],['kemM','kozM'],['kemM','kozM']]},
-  {t:'mdp',   name:'MDP',           parts:3, cam:{x:940,y:-130,s:.31,rx:50,rz:-4}, routes:['karM','karD'], nobus:1},
-  {t:'kars',  name:'Karşılaştırma', parts:2, cam:{x:940,y:-130,s:.31,rx:50,rz:-4}, routes:[[],['karD'],['karD','karM']]},
-  {t:'olcum', name:'Ölçüm',         parts:2, cam:{x:1215,y:1110,s:1.15,rx:52,rz:0}, routes:['karD','karM']},
+  {t:'mdp',   name:'MDP',           parts:3, cam:{x:860,y:1330,s:.345,rx:50,rz:-4}, routes:['gazM','gazD'], nobus:1},
+  {t:'kars',  name:'Karşılaştırma', parts:2, cam:{x:860,y:1330,s:.345,rx:50,rz:-4}, routes:[[],['gazD'],['gazD','gazM']]},
+  {t:'olcum', name:'Ölçüm',         parts:2, cam:{x:1215,y:1110,s:1.15,rx:52,rz:0}, routes:['gazD','gazM']},
   {t:'sonuc', name:'Sonuç',         parts:3, cam:{x:1580,y:590,s:1.15,rx:70,rz:-10}, routes:['kemM','kozM']},
   {t:'bes',   name:'Kazanç',  parts:2, cam:{x:1200,y:640,s:.9,rx:70,rz:-4}, routes:['kozM','kemM']},
   {t:'demo',  name:'Demo',          parts:0, cam:{x:1540,y:830,s:1.7,rx:52,rz:0}, routes:['kemM','kozM'], gates:1},
@@ -780,7 +781,7 @@ function drawLive(now, t){
   for (const o of cfx) if (o.type === 'cross') { const v = amt(o.on, o.t, now, 700); if (v > 0) { c.globalAlpha = v;
     strokeLines(c, [Float32Array.of(o.x-26,o.y-26,o.x+26,o.y+26), Float32Array.of(o.x+26,o.y-26,o.x-26,o.y+26)], 9, z2, col('var(--dij)')); c.globalAlpha = 1; } }
   c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = col('var(--land)'); c.fillStyle = col('var(--ink)');
-  for (const [n,[x,y]] of NAMES) { if (wide() ? n==='Kemer' || n==='Şirinyer' : n==='Karşıyaka' || n==='Bornova') continue; const p = pr(x, y-22, z2); if (!p[2]) continue;
+  for (const [n,[x,y]] of NAMES) { if (far() ? n==='Kemer' || n==='Gaziemir' || n==='Şirinyer' : n==='Karşıyaka' || n==='Bornova' || n==='Gaziemir' || wide() && (n==='Buca' || n.startsWith('Şirinyer'))) continue; const p = pr(x, y-22, z2); if (!p[2]) continue;
     const fs = Math.max(11, Math.min(24, 26*p[2])); c.font = `600 ${fs.toFixed(1)}px Barlow,Arial,sans-serif`; c.lineWidth = fs*.25; const ty = p[1] + (n==='Şirinyer' ? fs*.5 : 0); c.strokeText(n, p[0], ty); c.fillText(n, p[0], ty); }
   for (const o of cfx) if (o.type === 'grid' && (o.on || now-o.t < 400)) drawGrid(c, o, now);
   const bs = []; for (const o of cfx) if (o.type === 'box') { const g = ease(amt(o.on, o.t, now, 1300, o.delay)); if (g > .002) bs.push([Math.abs(pr(o.x+o.w/2, o.y, 0)[0]-V.ox), o, g]); }
